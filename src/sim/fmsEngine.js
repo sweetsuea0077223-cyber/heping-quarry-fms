@@ -20,11 +20,16 @@ export function pose(s){
  return {p,dir,lat}
 }
 export const loadS=2,dumpS=half+1.1, pass=[mid,half+L-mid],stations=[loadS,dumpS];
+export const reverseLength=4.65, hopperX=18.35;
+export function drivePose(c){
+ const a=pose(c.s);a.p.x+=c.back||0;return a
+}
 const def=()=>({slip:false,dust:false,ghost:false,delay:0,loss:0});
 export class Fleet{
  constructor(){
+  this.shipped=0;this.stock=0;this.transit=[];this.haul={x:21,fill:0,phase:'INBOUND',dist:0};this.clock=0;
   this.time=0;this.logs=[];this.lock=-1;this.trips=0;this.inputs=def();this.mode='NORMAL';this.emergency=false;
-  this.cars=[loadS,pass[1]-32,half-26,loop-22].map((s,id)=>({id,s,work:0,fill:id===0||s>half?0:1,job:id===0?'LOADING':'',state:'',speed:0,distance:0,rear:0,cycles:0}));
+  this.cars=[loadS,pass[1]-32,half-26,loop-22].map((s,id)=>({id,s,work:0,fill:id===0||s>half?0:1,job:id===0?'LOADING':'',state:'',speed:0,distance:0,rear:0,cycles:0,back:0}));
   this.note('裝載站授權 • AXL-01');this.step(0)
  }
  note(msg){this.logs.unshift([this.time,msg]);this.logs.length=Math.min(4,this.logs.length)}
@@ -43,26 +48,55 @@ export class Fleet{
   if(mode!==this.mode)this.note(mode==='CRITICAL'?'SAFE STOP • 全隊停讓':mode==='DEGRADED'?'降速 50% • 擴大包絡':'恢復調度');
   this.mode=mode;this.factor=this.emergency?2.55:mode==='DEGRADED'?1.8:1;
   if(this.emergency){this.cars.forEach((c,i)=>{c.speed=0;c.state=['SAFE STOP','HOLD PASSING','HOLD','DISPATCH HOLD'][i]});return}
+  this.clock+=dt;
+  while(this.transit.length&&this.clock>=this.transit[0]){this.transit.shift();this.stock++;this.note('成品料入倉')}
+  const road=this.haul,prev=road.x;
+  if(road.phase==='INBOUND'){
+   road.x=Math.max(10.5,road.x-dt*Math.min(2.35,Math.sqrt(4*(road.x-10.5))));if(road.x<=10.5)road.phase='WAIT STOCK'
+  }else if(road.phase==='WAIT STOCK'){
+   if(this.stock>=1){road.phase='LOADING';this.note('R560-01 料倉放料')}
+  }else if(road.phase==='LOADING'){
+   road.fill=Math.min(1,road.fill+dt/4);
+   if(road.fill>=1){this.stock--;road.phase='OUTBOUND'}
+  }else if(road.phase==='OUTBOUND'){
+   road.v=Math.min(2.18,(road.v||0)+dt*1.45);road.x=Math.max(-1.8,road.x-dt*road.v);
+   if(road.x<=-1.8){this.shipped++;road.phase='RETURN';road.timer=3;this.note('R560-01 外運出站')}
+  }else if((road.timer-=dt)<=0){road.x=21;road.fill=0;road.phase='INBOUND';road.v=0}
+  if(road.x<=prev)road.dist+=prev-road.x;
   let degrade=mode==='DEGRADED';
   for(let c of this.cars){
    const id=c.id,ds=Math.min(...pass.map(p=>Math.abs(c.s-p)));
    if(this.lock===id&&ds>10.6){this.lock=-1;this.note('窄道釋放 • 0'+(id+1))}
+   if(c.job==='BACK_IN'||c.job==='EXIT_BAY'){
+    const reversing=c.job==='BACK_IN',before=c.back;
+    c.work=Math.min(4,c.work+dt);c.state=c.job;
+    c.back=reverseLength*(reversing?smooth(0,4,c.work):1-smooth(0,4,c.work));
+    const dx=before-c.back;c.speed=dt?dx/dt:0;c.distance+=dx;c.rear+=dx;
+    if(c.work>=4){c.job=reversing?'DUMPING':'';c.work=0;c.speed=0;if(!reversing)c.s=wrap(c.s+.001)}
+    continue
+   }
    if(c.job){
     c.state=c.job;c.speed=0;c.work+=dt;
-    const load=c.job==='LOADING',end=load?8:4;
-    c.fill=load?.5*(smooth(2,2.85,c.work)+smooth(6,6.85,c.work)):1-smooth(1.3,2.6,c.work);
+    const load=c.job==='LOADING',end=load?13:4;
+    c.fill=load?.5*(smooth(4.26,5.02,c.work)+smooth(10.76,11.52,c.work)):1-smooth(1.3,2.6,c.work);
     if(c.work>=end){
-     if(!load){this.trips++;c.cycles++}
+     if(!load){this.transit.push(this.clock+4.76);this.trips++;c.cycles++}
      this.note('AXL-0'+(id+1)+(load?' 滿載放行':' 卸料完成'));
-     c.job='';c.work=0;c.s=wrap(c.s+.001);
+     c.job=load?'':'EXIT_BAY';c.work=0;if(load)c.s=wrap(c.s+.001);
     }
     continue
    }
    let max=degrade&&id===0?1.52:3.04;
+   if(c.s>L-3&&c.s<dumpS)max=Math.min(max,1.55);
    let state=c.fill?'HAUL_DOWN':'RETURN_CLIMB';
    const front=Math.min(...this.cars.filter(a=>a!==c).map(a=>wrap(a.s-c.s)));
    let allowed=front-(degrade&&id===2?6:4.35);
-   if(allowed<.08)state=wrap(loadS-c.s)<20?'QUEUING_LOAD':'HOLD';
+   // Reserve the turning apron and reversing spur until the preceding vehicle leaves.
+   if(c.s<L&&c.s>L-18&&this.cars.some(a=>a!==c&&a.s>L-4.3&&a.s<dumpS+2.4)){
+    allowed=Math.min(allowed,L-5.25-c.s);
+    if(allowed<.18)state='WAIT BAY';
+   }
+   if(allowed<.08&&state!=='WAIT BAY')state=wrap(loadS-c.s)<20?'QUEUING_LOAD':'HOLD';
    const entry=pass.find(p=>Math.abs(p-c.s)<10.7);
    if(entry!==undefined){
     if(this.lock<0&&c.s>=entry-10.3&&!(degrade&&id===1)) {this.lock=id;this.note('窄道預約 • 0'+(id+1))}
@@ -76,7 +110,7 @@ export class Fleet{
    c.speed=Math.min(max,c.speed+3.6*dt,Math.sqrt(6*Math.max(0,Math.min(allowed,remaining))));
    let step=Math.max(0,Math.min(c.speed*dt,allowed,remaining));
    c.s=wrap(c.s+step);c.distance+=step;c.rear+=step*(1+(id===0?this.slip:0));c.state=state;
-   if(remaining-step<.0001){c.s=next;c.job=c.fill?'DUMPING':'LOADING';c.work=0;c.speed=0;c.state=c.job;this.note('AXL-0'+(id+1)+(c.fill?' 破碎站對位':' 裝載鎖定'))}
+   if(remaining-step<.0001){c.s=next;c.job=c.fill?'BACK_IN':'LOADING';c.work=0;c.speed=0;c.state=c.job;this.note('AXL-0'+(id+1)+(c.fill?' 破碎站對位':' 裝載鎖定'))}
   }
  }
 }

@@ -1,7 +1,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:none;font:13px/1.45 'Segoe UI','Microsoft JhengHei',sans-serif;color:#f5fbff;background:linear-gradient(#749bac,#c4d9d7 65%,#91aaa7)}
 canvas{display:block;touch-action:none}
-header,nav,aside,#hide,#alarm,.tag{position:absolute;background:#0b202df0;border:1px solid #bee7ef35;box-shadow:0 8px 28px #13263322;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:12px}
+header,nav,aside,#hide,#alarm,.tag{position:absolute;background:#0b202df0;border:1px solid #bee7ef35;box-shadow:0 8px 28px #13263322;border-radius:12px}
 header{left:18px;top:16px;padding:11px 17px;font-size:10px;color:#bbced7;pointer-events:none;z-index:10}
 h1{font-size:19px;color:white;margin:2px 0}
 small{color:#75e1cb;letter-spacing:1px;font-weight:bold;font-size:11px}
@@ -37,7 +37,7 @@ nav button{margin:2px}
 }
 
 /* 手機與窄螢幕專屬響應式排版 */
-@media(max-width:820px){
+@media(max-width:940px){
   header{left:10px;right:10px;top:10px;padding:8px 12px;font-size:9px;border-radius:10px}
   header small{font-size:9px}
   h1{font-size:14px;margin:1px 0}
@@ -71,7 +71,10 @@ nav button{margin:2px}
 @media(max-height:460px){
   header{left:10px;top:8px;padding:6px 10px;max-width:250px}
   h1{font-size:13px}
-  header div{display:none}
+  header div{font-size:8px;display:block}
   nav{bottom:8px;padding:4px 6px}
   nav button{padding:4px 7px;font-size:11px}
 }
+
+@media(min-width:821px){nav button{font-size:12px;padding:6px 9px}section{padding:9px 15px}#units label{margin:6px 0}#stats{font-size:11px}}
+.tag{font-weight:600}.dt{color:#acd9e4}
