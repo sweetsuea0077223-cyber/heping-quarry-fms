@@ -1,0 +1,143 @@
+import * as T from 'three';
+import {L,mid,center,across,point,loadS,dumpS,smooth,clamp} from './sim/fmsEngine.js';
+export const V=(...a)=>new T.Vector3(...a),grp=(p,x=0,y=0,z=0)=>{let g=new T.Group;p.add(g);g.position.set(x,y,z);return g};
+const mats=new Map;
+export function mat(c){if(typeof c!=='string')return c;if(!mats.has(c))mats.set(c,new T.MeshStandardMaterial({color:c,roughness:.83}));return mats.get(c)}
+export const glow=color=>new T.MeshBasicMaterial({color});
+export function mesh(p,g,c,x=0,y=0,z=0){let o=new T.Mesh(g,mat(c));p.add(o);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;return o}
+const cube=new T.BoxGeometry,rod=new T.CylinderGeometry(1,1,1,10),rock=new T.DodecahedronGeometry(1,0);
+export function box(p,c,x,y,z,w,h,d){let o=mesh(p,cube,c,x,y,z);o.scale.set(w,h,d);return o}
+export function bar(p,c,a,b,r){let u=b.clone().sub(a),o=mesh(p,rod,c,...a.clone().lerp(b,.5));o.scale.set(r,u.length(),r);o.quaternion.setFromUnitVectors(V(0,1,0),u.normalize());return o}
+export function sign(p,t,w,h,x,y,z,fg='#fff8df',bg='#173341'){
+ const cvs=document.createElement('canvas');cvs.width=1024;cvs.height=Math.max(64,1024*h/w);
+ const g=cvs.getContext('2d');g.fillStyle=bg;g.fillRect(0,0,cvs.width,cvs.height);g.fillStyle=fg;g.font='bold '+Math.floor(cvs.height*.63)+'px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText(t,512,cvs.height*.54,956);
+ let map=new T.CanvasTexture(cvs);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+ let o=mesh(p,new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,side:T.DoubleSide}),x,y,z);o.castShadow=false;return o
+}
+export function world(scene){
+ const base=grp(scene), fixed=grp(base), day=[],signals=[],belts=[],lights=[],tasks=[];
+ let seed=13;function R(){seed=(seed*16807)%2147483647;return seed/2147483647}
+ const pick=a=>a[Math.floor(R()*a.length)];
+ const iron='#364753',white='#e4e7dc',rust='#b75e35',ochre='#ffb92f',dark='#263543',cyan=glow('#7be3f1'),lamp=glow('#fff2c4');
+ function B(...a){return box(fixed,...a)}
+ function pole(...a){return bar(fixed,...a)}
+ function stone(x,y,z,w,h,d,col){let o=mesh(fixed,rock,col,x,y,z);o.rotation.set(R()*.35,R()*3,R()*.21);o.scale.set(w,h,d);return o}
+ let chips=['#c6c2b5','#a49e8f','#777772','#dcd8ca','#8d8b81'];
+ for(let [y,h,c] of [[-5.66,.68,'#263844'],[-4.78,1.08,'#604437'],[-3.94,.6,'#836252'],[-3.39,.54,'#545455'],[-2.73,.8,'#716d64'],[-2.14,.4,'#99928b'],[-1.03,1.91,'#b0a99c']])B(c,0,y,0,41.99,h,31.99);
+ // Irregular bedrock courses on all exposed cut faces
+ for(let s of [-1,1])for(let k=0;k<4;k++){
+  let w=k%2?32:42,z=-4.8+1.15*k;
+  for(let i=-w/2;i<w/2;){let l=Math.min(w/2-i,1+4*R()),h=.2+R()*.54;
+   B(['#694c3b','#5a5351','#90867e','#b0aca1'][k],i+l/2,z+R()*.54,s*16,l,h,.034).rotation.z=(R()-.5)*.13;
+   if(i>=-16&&i+l/2<16)B('#756960',21*s,z+R()*.45,i+l/2,.04,h*.52,l).rotation.x=R()*.18;i+=l
+  }
+ }
+ B(iron,0,-3.1,16.12,25,1.55,.2);sign(base,'HEPING QUARRY FMS MICRO-WORLD    ·    NTUT i-CAR CONCEPT',24,1.06,0,-3.1,16.23,'#f5d697','#354350');
+ const road=Array.from({length:402},(_,i)=>center(L*i/401));
+ function height(x,z){
+  let best=1e6,Y=0;
+  for(let v of road){let d=(x-v.x)**2+(z-v.z)**2;if(d<best){best=d;Y=v.y}}
+  let r=Math.sqrt(best),inBank=z<-13.5||x< -18.6&&z< -3;
+  if(z<-5&&x< -4&&x> -18)Y=4.2;
+  if(x>4&&z>6||z>7&&x> -2)Y=0;
+  return Math.max(-.08,Y-.091+(inBank?Math.floor(Math.max(0,r-3)*.86)*.82:0))
+ }
+ let ground=new T.PlaneGeometry(42,32,168,128);ground.rotateX(-Math.PI/2);
+ let a=ground.attributes.position,colors=[];
+ for(let i=0;i<a.count;i++){let x=a.getX(i),z=a.getZ(i),y=height(x,z);a.setY(i,y+.048*R());colors.push(...new T.Color(y>4.6?'#7d995d':'#bab6a7').multiplyScalar(.83+.2*R()).toArray())}
+ ground.setAttribute('color',new T.Float32BufferAttribute(colors,3));ground.computeVertexNormals();mesh(base,ground,new T.MeshStandardMaterial({vertexColors:true,flatShading:true}));
+ for(let x=-20.5;x<21;x+=1){let h=height(x,-16);B('#999589',x,h/2-.1,-15.84,1,h+.1,.32)}
+ for(let x of [-20.9,20.9])for(let z=-15.75;z<16;z+=.5){let h=height(x,z);B('#a09b8e',x,h/2-.1,z,.2,h+.1,.5)}
+ for(let i=0;i<150;i++){
+  let x=-20+40*R(),z=-15.5+1.8*R();if(i<50){x=-20+1.12*R();z=-14+11*R()}
+  let y=height(x,z),r=.48+R()*.88;
+  stone(x,y-.18,z,r,r*.68,r,pick(['#506f43','#6c8d4f','#3e6546']));
+  for(let j=0;j<3;j++)stone(x+R()-.5,y+.2+R()*.9,z,.4+r*.27,.63+R()*.62,.58,pick(['#335b44','#427553','#87a44f','#669546']))
+ }
+ for(let [z,x0,x1] of [[-5.1,-16,11],[5.1,-10,15]]){
+  for(let x=x0;x<x1;x+=.52){
+   let h=height(x,z-1),low=height(x,z+1);
+   for(let k=0;k<3;k++)stone(x,(h+low)/2+.5-k*.52,z+.26*k,.58+R()*.39,.65+.34*R(),.65,pick(chips));
+   if(R()<.45)stone(x,h+.23,z-.5,.55,.39,.62,pick(['#557347','#94a351']))
+  }
+ }
+ function strip(d0,d1,width,c,dy=0,off=0){
+  let verts=[],idx=[],N=Math.ceil((d1-d0)*6);
+  for(let i=0;i<=N;i++){let d=d0+(d1-d0)*i/N;
+   for(let b of [-1,1]){let v=across(d,off+width*b*.5);verts.push(v.x,v.y+dy,v.z)}
+   if(i){let j=i*2;idx.push(j-2,j-1,j,j-1,j+1,j)}
+  }
+  let g=new T.BufferGeometry;g.setAttribute('position',new T.Float32BufferAttribute(verts,3));g.setIndex(idx);g.computeVertexNormals();return mesh(base,g,c)
+ }
+ strip(0,L,6,'#948d80');for(let side of [-1,1])strip(0,L,.064,'#e4cc91',.015,side*2.88);
+ for(let d=0;d<L-1;d+=2.2)if(Math.abs(d-mid)>9)strip(d,d+.96,.065,white,.018);
+ for(let [x,y,z] of [[-13,4.2,-10],[12,0,10]])B('#948d80',x,y-.146,z,7.4,.29,6);
+ for(let d=6;d<L-4;d+=.46)for(let side of [-1,1]){
+  const v=across(d,side*3.18);stone(v.x,v.y,v.z,.27+R()*.18,.23+R()*.25,.27,pick(chips));
+  if(Math.floor(d*10)%23<5){B(iron,v.x,v.y+.44,v.z,.09,.9,.09);B(ochre,v.x,v.y+.81,v.z,.113,.22,.113)}
+ }
+ for(let d=8;d<L-3;d+=8){
+  let v=across(d,-3.02),q=across(d,-2.22);pole(iron,v,v.clone().add(V(0,2.94,0)),.058);pole(iron,v.clone().add(V(0,2.92,0)),q.clone().add(V(0,3.18,0)),.052);
+  B(lamp,q.x,q.y+3.12,q.z,.41,.115,.29);
+  let cone=mesh(base,new T.ConeGeometry(1.52,3.08,14,1,true),new T.MeshBasicMaterial({transparent:true,opacity:.105,color:0xffce73,blending:T.AdditiveBlending,depthWrite:false}),q.x,q.y+1.56,q.z);cone.castShadow=false;lights.push(cone)
+ }
+ strip(mid-16,mid-9,5.45,new T.MeshStandardMaterial({color:0x928c75,roughness:.09}),.023);
+ for(let i=0;i<8;i++){let v=across(mid-15+R()*5,R()*4-2);stone(v.x,v.y+.036,v.z,.65,.016,.45,'#727e7e').rotation.set(0,R(),0)}
+ for(let side of [-1,1]){
+  for(let d=mid-3;d<mid+3;d+=.5){let v=across(d,side*1.67);B(Math.floor(d*2)%2?ochre:dark,v.x,2.21,v.z,.505,.42,.34)}
+  let x=side*6.9,z=side*2.75;B(iron,x,3,z,.1,2,.1);B(dark,x,3.98,z,.5,1,.42);
+  for(let n=0;n<2;n++)signals.push(mesh(base,rock,glow('#38ffa1'),x,4.17-n*.42,z+.213).scale.setScalar(.174)&&base.children.at(-1))
+ }
+ function pile(x,y,z,r){
+  for(let j=0;j<136;j++){let a=R()*6.28,l=r*Math.sqrt(R());stone(x+l*Math.cos(a),y+.67*(r-l),z+l*Math.sin(a),.27+R()*.19,.3,.37,pick(chips))}
+ }
+ pile(-16.2,4.2,-7.27,1.26);
+ const station=point(loadS);
+ B('#a8a08c',-11,4.12,-6.09,5,.146,3.3);
+ for(let side of [-1,1]){
+  B(ochre,station.x,4.222,station.z+side*.93,3.9,.024,.05);
+  B(white,station.x+side*1.94,4.222,station.z,.055,.024,1.9)
+ }
+ function board(x,y,z,t,w){
+  for(let s of [-1,1])B(iron,x+s*w*.41,y+.52,z,.074,1.12,.074);
+  sign(base,t,w,.63,x,y+1.07,z+.04)
+ }
+ board(-12,4.2,-12.72,'01    /    LOAD BAY',4);board(-5,4.2,-12.73,'STAGING',3);board(1,2,-2.71,'PASSING BAY',4);board(10,2,-3.15,'SLIP ZONE',3);
+ // twin container control building and roof telemetry tower
+ for(let j=0;j<2;j++){
+  B(j?iron:'#254964',-4,1+j*1.63,14.45,6.1,1.64,2.38);
+  for(let k=0;k<23;k++)B('#526674',-6.95+k*.265,1+j*1.63,15.65,.055,1.55,.04);
+  B(dark,-4,1+j*1.63,15.7,5.62,.87,.06);
+  for(let k=0;k<8;k++)B(cyan,-6.39+k*.682,1+j*1.63,15.75,.57,.62,.045)
+ }
+ B(white,-4,3.53,14.45,6.28,.17,2.53);sign(base,'FMS   /   CONTROL',4,.56,-4,1.75,15.79);
+ const tower=V(-6,8.4,14);
+ for(let i of [-1,1])for(let j of [-1,1])pole(white,V(-6+i*.51,3.56,14+j*.51),tower,.053);
+ for(let k=0;k<5;k++)pole(rust,V(-6-.43+k*.08,4+k*.73,14.34),V(-5.57-k*.08,4.73+k*.73,14.33),.043)
+ B(glow('#ff7755'),-6,8.43,14,.19,.23,.19);
+ for(let i=0;i<4;i++)B('#193858',-4.57+i*.74,3.96,14,.69,.07,1.48).rotation.x=.36;
+ // Crusher
+ const dump=point(dumpS),hx=dump.x+1.89,hz=dump.z;
+ let funnel=mesh(base,new T.CylinderGeometry(1.22,.54,1.38,4,1,true),new T.MeshStandardMaterial({color:0xad5524,side:T.DoubleSide}),hx,.31,hz);funnel.rotation.y=.785;
+ for(let side of [-1,1]){
+  B(ochre,hx,1,hz+side*.89,1.95,.16,.13);
+  for(let x of [hx-.91,hx+.91])B(iron,x,1.95,hz+side*1.29,.14,3.9,.14)
+ }
+ B('#50626d',hx,3.96,hz,2.62,.16,3.16);sign(base,'PRIMARY CRUSHER',3,.49,hx,3.64,hz+1.61);
+ let end=V(18.6,2.05,12.68),start=V(hx,.31,hz);
+ for(let z of [-.46,.46])pole(iron,start.clone().add(V(0,0,z)),end.clone().add(V(0,0,z)),.093);
+ let belt=B(maskColor(),...start.clone().lerp(end,.5),.91,.11,end.distanceTo(start));belt.lookAt(end);
+ function maskColor(){return '#29343b'}
+ for(let i=0;i<20;i++){let o=mesh(base,rock,pick(chips));o.scale.set(.18,.12,.16);belts.push(o)}
+ for(let k of [.32,.65,.92]){let a=start.clone().lerp(end,k);pole(iron,V(a.x,0,a.z),a,.1)}
+ pile(18.48,0,13.49,1.93);
+ // batch static repeating objects
+ fixed.updateMatrixWorld(true);let batches=new Map;
+ for(let o of fixed.children){let id=o.geometry.uuid+o.material.uuid;if(!batches.has(id))batches.set(id,[]);batches.get(id).push(o)}
+ for(let list of batches.values()){
+  let {geometry,material}=list[0],o=new T.InstancedMesh(geometry,material,list.length);
+  list.forEach((e,i)=>o.setMatrixAt(i,e.matrixWorld));o.castShadow=o.receiveShadow=true;base.add(o)
+ }
+ base.remove(fixed);
+ return {tower,station,dump,hx,hz,lights,lamp,update(f){belts.forEach((o,i)=>{o.position.copy(start).lerp(end,(i/20+f.time*.21)%1);o.position.y+=.16;o.rotation.x=f.time*4});signals.forEach((o,i)=>{let go=f.lock<0||f.cars[f.lock].s<L===i<2;o.material.color.set((i%2===1)===go?go?'#43ff96':'#ff3218':'#283238')})}}
+}

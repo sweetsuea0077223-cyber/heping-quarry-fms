@@ -1,0 +1,9 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>和平礦場 • FMS</title><link rel="icon" href="data:,"><link rel="stylesheet" href="src/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<body><div id="labels"></div><header><small>NTUT　/　i-CAR　　•　　HEPING QUARRY</small><h1>花蓮和平礦場 FMS 互動小世界</h1><div>Scania AXL 實虛混合車隊 · CONCEPT SIM DEMO (PRE-EXPERIMENT)</div><b id="stats">正在載入礦場…</b></header>
+<aside><section><small>01　/　調度與故障注入</small><button id="demo">▶　一鍵演示完整劇本</button>
+<label>泥漿打滑　Wheel Slip<input id="slip" type="checkbox"></label><label>粉塵退化　LiDAR<input id="dust" type="checkbox"></label><label>EKF 樂觀落差　Δgap<input id="ghost" type="checkbox"></label>
+<label>無線延遲　tc netem<b id="ms"></b></label><input type="range" id="delay" min="0" max="300" value="0"><label>封包遺失率<b id="pct"></b></label><input type="range" id="loss" min="0" max="15" value="0">
+<button id="reset">清除故障・核准復歸</button></section><section><small>02　/　車隊遙測</small><label id="health"></label><div class="track"><div id="meter"></div></div><div id="metrics"></div><div id="units"></div></section><section><small>03　/　事件紀錄</small><div id="log"></div></section></aside>
+<div id="alarm" hidden>CRITICAL: AXL-01 SAFE STOP — OPERATOR INTERVENTION</div>
+<nav><div id="views"></div><div id="buttons"><button id="day">白天</button><button id="sunset">黃昏</button><button id="night">夜間</button>　<button id="pause">暫停</button><button id="speed">1×</button><button id="tags">標籤</button><button id="panel">收合側欄</button></div></nav><button id="hide">隱藏介面</button><script type="module" src="src/main.js"></script></body></html>
