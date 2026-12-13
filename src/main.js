@@ -9,7 +9,11 @@ document.body.append(r.domElement);const ctl=new OrbitControls(cam,r.domElement)
 const sky=new T.HemisphereLight(0xfffaff,0x94846c,1.86),sun=new T.DirectionalLight(0xfff1db,2.26);
 sun.position.set(24,42,18);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-42,right:42,top:42,bottom:-42});sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.0006;s.add(sun,sky);
 window.bootProgress("正在建立地形",4);
-const yard=world(s),fleet=await vehicles(s,yard);
+const yard=world(s);
+cam.aspect=innerWidth/Math.max(1,innerHeight);cam.updateProjectionMatrix();
+r.setSize(innerWidth,innerHeight);cam.position.set(9,48.5,69.5);ctl.target.set(-8,-.5,1.5);ctl.update();
+r.shadowMap.needsUpdate=true;r.render(s,cam);
+const fleet=await vehicles(s,yard);
 let view=0,speed=1,pause=false,script=-1,follow=V();
 const isMob=()=>innerWidth<=940;
 function syncButtons(){

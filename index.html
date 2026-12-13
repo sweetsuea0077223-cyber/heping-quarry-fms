@@ -1,11 +1,11 @@
-<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>和平礦場 • FMS</title><link rel="icon" href="data:,"><link rel="stylesheet" href="src/style.css?v=3.3.1">
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>和平礦場 • FMS</title><link rel="icon" href="data:,"><link rel="stylesheet" href="src/style.css?v=3.3.2">
 <script type="importmap">{
   "imports": {
     "three": "./vendor/three.module.js",
-    "./src/fleet.js": "./src/fleet.js?v=3.3.1",
-    "./src/world.js": "./src/world.js?v=3.3.1",
-    "./src/operations.js": "./src/operations.js?v=3.3.1",
-    "./src/sim/fmsEngine.js": "./src/sim/fmsEngine.js?v=3.3.1"
+    "./src/fleet.js": "./src/fleet.js?v=3.3.2",
+    "./src/world.js": "./src/world.js?v=3.3.2",
+    "./src/operations.js": "./src/operations.js?v=3.3.2",
+    "./src/sim/fmsEngine.js": "./src/sim/fmsEngine.js?v=3.3.2"
   }
 }</script>
 <link rel="modulepreload" href="./vendor/three.core.js">
@@ -13,10 +13,12 @@
 <link rel="modulepreload" href="./vendor/utils/BufferGeometryUtils.js">
 <link rel="modulepreload" href="./vendor/GLTFLoader.js">
 <link rel="modulepreload" href="./vendor/OrbitControls.js">
-<link rel="preload" as="fetch" crossorigin href="./assets/models/scania_axl.glb.gz">
-<link rel="preload" as="fetch" crossorigin href="./assets/models/scania_r560.glb.gz">
-<link rel="preload" as="fetch" crossorigin href="./assets/models/wl01_loader.glb.gz">
-<body><div id="labels"></div><header><small>NTUT　/　i-CAR　　•　　HEPING QUARRY · v3.3.1</small><h1>花蓮和平礦場 FMS 互動小世界</h1><div>Scania AXL 實虛混合車隊 · CONCEPT SIM DEMO (PRE-EXPERIMENT)</div><b id="stats">正在載入礦場…</b></header>
+<link rel="modulepreload" href="./src/main.js?v=3.3.2">
+<link rel="modulepreload" href="./src/world.js?v=3.3.2">
+<link rel="modulepreload" href="./src/sim/fmsEngine.js?v=3.3.2">
+<link rel="modulepreload" href="./src/operations.js?v=3.3.2">
+<link rel="modulepreload" href="./src/fleet.js?v=3.3.2">
+<body><div id="labels"></div><header><small>NTUT　/　i-CAR　　•　　HEPING QUARRY · v3.3.2</small><h1>花蓮和平礦場 FMS 互動小世界</h1><div>Scania AXL 實虛混合車隊 · CONCEPT SIM DEMO (PRE-EXPERIMENT)</div><b id="stats">正在載入礦場…</b></header>
 <aside><section><small>01　/　調度與故障注入</small><button id="demo">▶　一鍵演示完整劇本</button>
 <label>泥漿打滑　Wheel Slip<input id="slip" type="checkbox"></label><label>粉塵退化　LiDAR<input id="dust" type="checkbox"></label><label>EKF 樂觀落差　Δgap<input id="ghost" type="checkbox"></label>
 <label>無線延遲　tc netem<b id="ms"></b></label><input type="range" id="delay" min="0" max="300" value="0"><label>封包遺失率<b id="pct"></b></label><input type="range" id="loss" min="0" max="15" value="0">
@@ -35,7 +37,7 @@
  let finished=false,timeout;
  const fail=message=>{
   if(finished)return;
-  if(!message.includes('逾時')){finished=true;clearTimeout(timeout)}
+  if(!message.includes('仍在載入')){finished=true;clearTimeout(timeout)}
   box.querySelector('strong').textContent='礦場尚未啟動';
   phase.textContent=message;detail.textContent='請確認網路或瀏覽器設定後重試。';
   bar.hidden=true;retry.hidden=false;
@@ -43,20 +45,27 @@
  retry.onclick=()=>{const u=new URL(location.href);u.searchParams.set('retry',Date.now());location.replace(u)};
  window.bootProgress=(txt,n,more)=>{
   if(finished)return;
-  clearTimeout(timeout);timeout=setTimeout(()=>fail('載入逾時，請檢查網路連線。'),35000);
+  clearTimeout(timeout);timeout=setTimeout(()=>fail('連線較慢，仍在載入。可繼續等候或重試。'),35000);
   phase.textContent=txt;bar.hidden=false;retry.hidden=true;
   box.querySelector('strong').textContent='和平礦場 · 3D 場景載入中';
   if(n!=null)bar.value=n;if(more)detail.textContent=more;
  };
- window.bootReady=()=>{finished=true;clearTimeout(timeout);box.remove()};
+ window.bootReady=()=>{finished=true;clearTimeout(timeout);observer.disconnect();box.remove()};
  window.bootError=fail;
  window.bootProgress('正在載入 3D 引擎');
+ let count=0;
+ const observer=new PerformanceObserver(list=>{
+  for(const e of list.getEntries())if(!finished&&/\.js(?:\?|$)/.test(e.name)&&(!bar.hasAttribute('value')||bar.value<4)){
+   count++;window.bootProgress('載入 3D 引擎與場景程式',Math.min(3.9,count*.39),'已取得 '+count+' 個程式檔案');
+  }
+ });
+ observer.observe({type:'resource',buffered:true});
  addEventListener('error',e=>{if(e.message)fail(e.message)});
  addEventListener('unhandledrejection',e=>fail(e.reason?.message||'載入中斷'));
 })();
 </script>
 <script type="module">
-try{await import('./src/main.js?v=3.3.1')}
+try{await import('./src/main.js?v=3.3.2')}
 catch(e){console.error(e);window.bootError(/webgl/i.test(e.message)?'無法啟動 WebGL 2，請確認瀏覽器圖形加速可用。':e.message)}
 </script>
 </body></html>

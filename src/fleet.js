@@ -30,7 +30,7 @@ export async function vehicles(scene,yard){
    const path='./assets/models/'+n+'.glb'+(compressed?'.gz':'');
    const abort=new AbortController();
    let timer;
-   const reset=()=>{clearTimeout(timer);timer=setTimeout(()=>abort.abort(),14000)};
+   const reset=()=>{clearTimeout(timer);timer=setTimeout(()=>abort.abort(),25000)};
    try{
     reset();
     const res=await fetch(path+(attempt?'?retry='+Date.now():''),{signal:abort.signal});
