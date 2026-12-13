@@ -42,6 +42,7 @@ export function world(scene){
  function height(x,z){
   let best=1e6,Y=0;
   for(let v of road){let d=(x-v.x)**2+(z-v.z)**2;if(d<best){best=d;Y=v.y}}
+  const roadY=Y;
   let r=Math.sqrt(best),inBank=z<-13.5&&(x< -9.5||x> -2.5)||x< -34&&z< -3;
   if(z<-5&&x< -4&&x> -18)Y=4.2;
   if(x< -19)Y=Y+(4.2-Y)*smooth(-19,-21,x)*smooth(9,5,z);
@@ -55,6 +56,10 @@ export function world(scene){
   if(x>=-9&&x<=-2&&z>-7.7&&z< -1.5)Y=Math.min(Y,2+2.2*smooth(-3,-7.6,z));
   if(x>-13&&x<-2&&z>=2.4&&z<7.6)Y=Math.min(Y,2*smooth(6,2.45,z));
   if(z>=13||x>4&&z>6||z>7&&x> -2)Y=0;
+  // Cut the bench back along the road centreline, including the inside of the bend.
+  // Leave the full six-unit haul road clear, then feather into the existing bank.
+  const clearance=smooth(4.7,3.12,r);
+  Y-=Math.max(0,Y-roadY)*clearance;
   return Math.max(-.08,Y-.091+(inBank?Math.floor(Math.max(0,r-3)*.86)*.82:0))
  }
  // Localised cut faces between switchbacks.

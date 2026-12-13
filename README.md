@@ -1,4 +1,4 @@
-# 花蓮和平礦場 FMS 互動小世界 · Heping Quarry v3.5.1
+# 花蓮和平礦場 FMS 互動小世界 · Heping Quarry v3.5.2
 
 僅供學術研究與教育用途 · 試驗前概念展示（非商業用途）
 
@@ -8,7 +8,7 @@ For Educational & Research Purposes Only · Concept Sim Demo (Pre-Experiment, No
 
 國立臺北科技大學 車輛工程系碩士在職專班（吳逢庭）研究構想概念展示。場景、道路、車速、載重、感測與連線數值均為示意。AXL-01 [REAL] 代表預定實車席位，本網站沒有接入實車。請勿據此進行現場調度或安全決策。
 
-[開啟礦場 / Launch](https://sweetsuea0077223-cyber.github.io/heping-quarry-fms/?v=3.5.1)
+[開啟礦場 / Launch](https://sweetsuea0077223-cyber.github.io/heping-quarry-fms/?v=3.5.2)
 
 ## 操作
 

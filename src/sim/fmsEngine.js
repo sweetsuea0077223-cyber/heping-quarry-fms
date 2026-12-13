@@ -25,6 +25,23 @@ export function drivePose(c){
  if(c.id>=4)return northPose(c);
  if(c.custom)return c.custom;
  const a=pose(c.s);a.p.x+=c.back||0;a.p.addScaledVector(a.lat,c.shift||0);
+ // The tight inside radius compresses station spacing. Pitch from the axle span.
+ if(a.p.x< -11&&a.p.z>0&&a.p.z<8){
+  const weight=smooth(0,1.4,a.p.z)*smooth(8,6,a.p.z)*smooth(-11,-13,a.p.x);
+  const h=Math.hypot(a.dir.x,a.dir.z),axle=1.07;
+  function heightAt(sign){
+   let lo=0,hi=4;
+   for(let i=0;i<9;i++){
+    const d=(lo+hi)/2;
+    if(point(c.s+sign*d).sub(a.p).dot(a.dir)*sign<axle)lo=d;else hi=d
+   }
+   return point(c.s+sign*hi).y
+  }
+  const front=heightAt(1),rear=heightAt(-1);
+  a.p.y+=weight*((front+rear)/2-a.p.y);
+  const pitch=Math.asin(a.dir.y)*(1-weight)+Math.asin(clamp((front-rear)/(2*axle),-.9,.9))*weight;
+  a.dir.multiplyScalar(Math.cos(pitch)/h);a.dir.y=Math.sin(pitch)
+ }
  if(c.detour){
   const delta=Math.abs(c.s-c.detour);
   if(delta<9){
