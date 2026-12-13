@@ -1,11 +1,11 @@
-<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>和平礦場 • FMS</title><link rel="icon" href="data:,"><link rel="stylesheet" href="src/style.css?v=3.3.2">
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>和平礦場 • FMS</title><link rel="icon" href="data:,"><link rel="stylesheet" href="src/style.css?v=3.4.1">
 <script type="importmap">{
   "imports": {
     "three": "./vendor/three.module.js",
-    "./src/fleet.js": "./src/fleet.js?v=3.3.2",
-    "./src/world.js": "./src/world.js?v=3.3.2",
-    "./src/operations.js": "./src/operations.js?v=3.3.2",
-    "./src/sim/fmsEngine.js": "./src/sim/fmsEngine.js?v=3.3.2"
+    "./src/fleet.js": "./src/fleet.js?v=3.4.1",
+    "./src/world.js": "./src/world.js?v=3.4.1",
+    "./src/operations.js": "./src/operations.js?v=3.4.1",
+    "./src/sim/fmsEngine.js": "./src/sim/fmsEngine.js?v=3.4.1"
   }
 }</script>
 <link rel="modulepreload" href="./vendor/three.core.js">
@@ -13,18 +13,18 @@
 <link rel="modulepreload" href="./vendor/utils/BufferGeometryUtils.js">
 <link rel="modulepreload" href="./vendor/GLTFLoader.js">
 <link rel="modulepreload" href="./vendor/OrbitControls.js">
-<link rel="modulepreload" href="./src/main.js?v=3.3.2">
-<link rel="modulepreload" href="./src/world.js?v=3.3.2">
-<link rel="modulepreload" href="./src/sim/fmsEngine.js?v=3.3.2">
-<link rel="modulepreload" href="./src/operations.js?v=3.3.2">
-<link rel="modulepreload" href="./src/fleet.js?v=3.3.2">
-<body><div id="labels"></div><header><small>NTUT　/　i-CAR　　•　　HEPING QUARRY · v3.3.2</small><h1>花蓮和平礦場 FMS 互動小世界</h1><div>Scania AXL 實虛混合車隊 · CONCEPT SIM DEMO (PRE-EXPERIMENT)</div><b id="stats">正在載入礦場…</b></header>
-<aside><section><small>01　/　調度與故障注入</small><button id="demo">▶　一鍵演示完整劇本</button>
+<link rel="modulepreload" href="./src/main.js?v=3.4.1">
+<link rel="modulepreload" href="./src/world.js?v=3.4.1">
+<link rel="modulepreload" href="./src/sim/fmsEngine.js?v=3.4.1">
+<link rel="modulepreload" href="./src/operations.js?v=3.4.1">
+<link rel="modulepreload" href="./src/fleet.js?v=3.4.1">
+<body><div id="labels"></div><header><small>NTUT　/　i-CAR　　•　　HEPING QUARRY · v3.4.1</small><h1>花蓮和平礦場 FMS 互動小世界</h1><div>Scania AXL 實虛混合車隊 · CONCEPT SIM DEMO (PRE-EXPERIMENT)</div><b id="stats">正在載入礦場…</b></header>
+<aside><section id="dispatch"><small>FMS　/　雙線調度</small><div id="flow"></div><button id="radar">粉塵遮蔽 · 雷達續行</button><div class="repairs"><button id="hydraulic">液壓異常</button><button id="thermal">冷卻異常</button></div><div id="ticket"></div></section><section><small>01　/　調度與故障注入</small><button id="demo">▶　一鍵演示完整劇本</button>
 <label>泥漿打滑　Wheel Slip<input id="slip" type="checkbox"></label><label>粉塵退化　LiDAR<input id="dust" type="checkbox"></label><label>EKF 樂觀落差　Δgap<input id="ghost" type="checkbox"></label>
 <label>無線延遲　tc netem<b id="ms"></b></label><input type="range" id="delay" min="0" max="300" value="0"><label>封包遺失率<b id="pct"></b></label><input type="range" id="loss" min="0" max="15" value="0">
 <button id="reset">清除故障・核准復歸</button></section><section><small>02　/　車隊遙測</small><label id="health"></label><div class="track"><div id="meter"></div></div><div id="metrics"></div><div id="units"></div></section><section><small>03　/　事件紀錄</small><div id="log"></div></section></aside>
 <div id="alarm" hidden>CRITICAL: AXL-01 SAFE STOP — OPERATOR INTERVENTION</div>
-<nav><div id="views"></div><div id="buttons"><select aria-label="R560 車身彩繪" id="paint"><option>R560・金峰藏藍</option><option>R560・赤焰銀翼</option><option>R560・瑞典藍黃</option><option>R560・翡翠山嵐</option><option>R560・石墨灰</option></select><button id="day">白天</button><button id="sunset">黃昏</button><button id="night">夜間</button>　<button id="pause">暫停</button><button id="speed">1×</button><button id="tags">標籤</button><button id="panel">收合側欄</button></div></nav><button id="hide">隱藏介面</button><div id="boot" role="status">
+<nav><div id="views"></div><div id="buttons"><button id="day">白天</button><button id="sunset">黃昏</button><button id="night">夜間</button>　<button id="pause">暫停</button><button id="speed">1×</button><button id="tags">標籤</button><button id="panel">收合側欄</button></div></nav><button id="hide">隱藏介面</button><div id="boot" role="status">
 <strong>和平礦場 · 3D 場景載入中</strong>
 <div id="phase">正在啟動繪圖引擎</div>
 <progress id="loaded" max="100"></progress>
@@ -65,7 +65,7 @@
 })();
 </script>
 <script type="module">
-try{await import('./src/main.js?v=3.3.2')}
+try{await import('./src/main.js?v=3.4.1')}
 catch(e){console.error(e);window.bootError(/webgl/i.test(e.message)?'無法啟動 WebGL 2，請確認瀏覽器圖形加速可用。':e.message)}
 </script>
 </body></html>

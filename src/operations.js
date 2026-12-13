@@ -48,11 +48,11 @@ function link(scene){
  return (pos,t)=>{const start=V(-2,5.09,15);function at(u){const q=start.clone().lerp(pos,u);q.y+=6*Math.sin(u*Math.PI);return q}
   for(let i=0;i<=40;i++)a.setXYZ(i,...at(i/40));a.needsUpdate=true;line.computeLineDistances();pkt.position.copy(at(frac(t*.62)))}
 }
-function loaders(scene,yard,source,pin,material){
+function loaders(scene,yard,source,pin,material,startId=0){
  const bank=pile(scene,yard.station.x-.52,4.18,yard.station.z+9.65,4.05,3.85,21);
  bank.scale.x=1.37;
  return [-1,1].map((side,i)=>{
-  let id='WL-0'+(i+1),rig=grp(scene),wl=source.clone();rig.add(wl);rig.scale.setScalar(4);
+  let id='WL-0'+(i+1+startId),rig=grp(scene),wl=source.clone();rig.add(wl);rig.scale.setScalar(4);
   const label=pin(id),arm=wl.getObjectByName('arm'),bucket=wl.getObjectByName('bucket');
   arm.add(bucket);bucket.position.set(.34,0,0);
   for(let j of [-1,1]){
@@ -102,8 +102,8 @@ function teleop(scene,machines){
  let light=new T.PointLight(0xffebc9,4,4);light.position.set(-.4,1.5,1);room.add(light);bar(room,iron,V(2,1.7,.55),V(2,2.77,.55),.045);box(room,amber,2,2.77,.55,.15,.14,.15);
  sign(room,'VR TELEOP CONTROL',4.6,.39,0,1.83,1.23,'#ffdb89','#102436');
  const feeds=[];
- for(let j=0;j<2;j++){
-  let p=grp(room,-1.48+3*j,0,.12);p.rotation.y=.23;
+ for(let j=0;j<4;j++){
+  let p=grp(room,-1.48+3*(j%2)-6*Math.floor(j/2),0,.12);p.rotation.y=.23;
   const target=new T.WebGLRenderTarget(384,216);feeds.push(target);
   let monitor=new T.MeshBasicMaterial({map:target.texture,side:T.DoubleSide});
   box(p,dark,-.4,.4,0,.51,.15,.5);box(p,dark,-.64,.72,0,.14,.74,.55);bar(p,iron,V(-.42,0,0),V(-.42,.4,0),.08);
@@ -127,20 +127,23 @@ function teleop(scene,machines){
  return (r,time)=>{
   if(time-timer<.125)return;timer=time;
   room.visible=false;
-  for(let i=0;i<2;i++){r.setRenderTarget(feeds[i]);r.render(scene,machines[i].cam)}
+  for(let i=0;i<4;i++){r.setRenderTarget(feeds[i]);r.render(scene,machines[i].cam)}
   r.setRenderTarget(null);room.visible=true
  }
 }
 
 
 export function operations(scene,yard,wl,tractor,pin,ore){
- const machines=loaders(scene,yard,wl,pin,ore),feed=teleop(scene,machines);
- const truck=grp(scene),cab=grp(truck);cab.add(tractor);cab.scale.setScalar(.44);
+ const machines=[...loaders(scene,yard,wl,pin,ore),...loaders(scene,{station:V(-27,4.2,-25.52)},wl,pin,ore,2)],feed=teleop(scene,machines);
+ const rigs=Array.from({length:4},(_,id)=>{
+ const tractorModel=tractor.clone();
+ const tractorRef=tractorModel;
+ const truck=grp(scene),cab=grp(truck);cab.add(tractorRef);cab.scale.setScalar(.44);
  const label=pin('R560-01');
- const wheels=Array.from({length:4},(_,i)=>tractor.getObjectByName('Wheel'+i));
+ const wheels=Array.from({length:4},(_,i)=>tractorRef.getObjectByName('Wheel'+i));
  let axles=[],panels=[],ribs=[],rails=[];
  for(let side of [-1,1]){
-  let pair=wheels[side+2].clone();pair.position.x+=1.23;tractor.add(pair);wheels.push(pair);
+  let pair=wheels[side+2].clone();pair.position.x+=1.23;tractorRef.add(pair);wheels.push(pair);
   for(let x of [1.45,5.15,6.38]){
    let hub=grp(cab,x,.51,side*1.233);axles.push(hub);
    bar(hub,iron,V(0,0,-.04),V(0,0,.04),.365);
@@ -157,10 +160,14 @@ export function operations(scene,yard,wl,tractor,pin,ore){
  box(cab,dark,5.21,.78,0,5.46,.42,1.45);
  box(cab,iron,5.49,1.08,0,4.8,.18,2.42);
  for(let x of [3.15,7.81])box(cab,iron,x,1.72,0,.14,1.24,2.39);
- let gravel=instance(cab,rock,ore,252),stream=instance(scene,rock,ore,48);
+ let gravel=instance(cab,rock,ore,252);
+ return {truck,label,wheels:[...wheels,...axles],gravel,paint:coachwork(tractorRef,panels,ribs,rails)}
+ });
+ const stream=instance(scene,rock,ore,48);
+
  const deck=grp(scene,0,0,14.53),asphalt='#545962';
- box(deck,asphalt,-8,.014,0,57.98,.1,2.54);
- for(let d of [-1,1])box(deck,pale,-8,.07,d*1.065,57.98,.016,.045);
+ box(deck,asphalt,-1,.014,0,71.98,.1,2.54);
+ for(let d of [-1,1])box(deck,pale,-1,.07,d*1.065,71.98,.016,.045);
  // Westbound road: the truck only materializes inside the east portal.
  for(let x of [-31,-27,-23,-19,-14,-10,-5,-1.9,1.7,5.05,14.87,16.16]){
   box(deck,pale,x,.081,0,.7,.017,.072);
@@ -188,7 +195,7 @@ export function operations(scene,yard,wl,tractor,pin,ore){
  sign(deck,'OUT   /   01',2.5,.51,gateX,2.48,1.31,'#f6ffef','#116357');
  box(deck,pale,gateX,.082,0,.095,.014,2.07);
  const pass=mesh(deck,rock,glow('#40ff93'),gateX,2.09,1.24);pass.scale.setScalar(.107);
- for(let x of [-34.95,18.95]){
+ for(let x of [-34.95,32.95]){
   box(deck,dark,x+(x<10?-2:2),1,0,.035,2.08,2.55);
   box(deck,iron,x,2.14,0,4.12,.19,2.95);
   for(let s of [-1,1])box(deck,'#867d70',x,1,s*1.37,4.12,2.08,.21);
@@ -200,29 +207,44 @@ export function operations(scene,yard,wl,tractor,pin,ore){
  hopper.rotation.y=Math.PI/4;
  box(deck,orange,12.86,3.08,0,2.16,.18,2.09);
  sign(deck,'EXPORT    /    R560',2.05,.37,12.86,2.91,1.11);
+ for(let i=0;i<3;i++){
+  let x=17.05+i*4.35;
+  box(deck,orange,x-2.1,.084,0,.078,.014,1.97);
+  sign(deck,'Q 0'+(i+1),1.22,.46,x,.092,0).rotation.x=-Math.PI/2;
+  box(deck,iron,x,.35,-1.3,.09,.8,.09);
+  sign(deck,'WAIT   0'+(i+1),1.45,.35,x,.8,-1.24)
+ }
  const stock=pile(deck,12.86,3.12,0,.92,.81,9);
  pile(scene,19.91,0,11.78,.81,.92,42);
  pile(scene,-8.37,.44,5.46,1,1.11,21);
  const outlet=clouds(scene,20),mill=clouds(scene,22),trail=wheelDust(scene),wash=washBay(deck);
+ const expansion=buildNorth(scene,yard,ore);
  const dustSources=machines.map(m=>m.wheels);
  const update=(f,trucks,load,dump)=>{
   const a=f.haul,t=f.clock;
-  machines.forEach(m=>m.update(f,load));truck.position.set(a.x,.067,14.53);
-  wash(a,t);
-  pass.material.color.set(!f.emergency&&['OUTBOUND','HIGHWAY'].includes(a.phase)?'#40ff93':'#ff4834');
-  lamp.material.color.set(!f.emergency&&a.phase==='TO WASH'?'#2aff98':'#ff4834');
-  truck.visible=a.phase!=='RETURN';
-  label.hidden=!truck.visible||a.x< -31.8||a.x>15.35;label.textContent='R560-01 · '+a.phase;
-  for(let o of [...wheels,...axles])o.rotation.z=a.dist/.2244;
-  let filling=a.phase==='LOADING';
+  expansion(f);
+  const northLoad=f.cars.slice(4).find(c=>c.job==='LOADING');
+  machines.forEach((m,i)=>m.update(f,i<2?load:northLoad));
+  const washing=f.roads.find(v=>v.phase==='WASHING');
+  wash(washing||a,t);
+  pass.material.color.set(!f.emergency&&f.roads.some(b=>b.phase==='OUTBOUND'||b.phase==='HIGHWAY'&&b.x> -1)?'#40ff93':'#ff4834');
+  lamp.material.color.set(!f.emergency&&f.roads.some(b=>b.phase==='TO WASH')?'#2aff98':'#ff4834');
+  for(const a of f.roads){
+   const rig=rigs[a.id],{truck,label,wheels,gravel}=rig;
+   if(rig.color!==a.paint){rig.paint(a.paint);rig.color=a.paint}
+   truck.position.set(a.x,.067,14.53);truck.visible=a.phase!=='RETURN';
+   label.hidden=!truck.visible||a.x< -31.8||a.x>30.2;label.textContent='R560-0'+(a.id+1)+' · '+a.phase;
+   for(const o of wheels)o.rotation.z=a.dist/.2244;
   gravel(Math.round(252*a.fill),(o,k)=>{o.position.set(3.46+k%14*.31,1.28+.245*Math.floor(k/84)+.14*rand(k),-.91+(Math.floor(k/14)%6)*.36);o.scale.setScalar(.222)});
+  }
+  const filling=a.phase==='LOADING';
   stock.scale.y=.09+.91*Math.min(1,f.stock-(filling?a.fill:0));
   stream(filling?48:0,(o,k)=>{let u=frac(t*1.8+k*.14);o.position.set(12.86+(rand(k)-.5)*u,1.87-1.18*u*u,14.53+(rand(k+13)-.5)*.46);o.scale.setScalar(.072)});
   outlet(t,V(12.86,1.13,14.53),filling?.87:0);
   mill(t,V(yard.hx,1.12,yard.hz),dump?1:.2,1.47);
   trail(t,[...trucks.map(o=>o.wheels),...dustSources]);
  };
- return {paint:coachwork(tractor,panels,ribs,rails),feed,machines,truck,update,labels:[...machines.map(m=>[m.rig,m.label,1.68]),[truck,label,1.8]]}
+ return {rigs,feed,machines,truck:rigs[0].truck,update,labels:[...machines.map(m=>[m.rig,m.label,1.68]),...rigs.map(v=>[v.truck,v.label,1.8])]}
 }
 
 // Emit at measured wheel positions. Plumes remain in world space when the vehicle turns.
@@ -339,3 +361,134 @@ function coachwork(tractor,panels,ribs,rails){
  }
  draw(0);return draw
 }
+
+function buildNorth(scene,yard,ore){
+ const base=grp(scene),floor=4.2,green='#007c75',road='#968974',blue='#164562',yellow='#efa720';
+ const B=(...args)=>box(base,...args);
+ // Northern bench and eastern road extension
+ for(const [x,z,w,d,y] of [[-8,-25,58,18,4.2],[28,-9,14,50,0]]){
+  B('#837564',x,(y-6)/2,z,w,y+6,d);
+  B('#b7a68d',x,y-.28,z,w,.55,d);
+  B('#584d44',x,-4.52,z,w+.03,1,d+.03)
+ }
+ B(road,-6.8,4.18,-27,51,.04,6);
+ B(road,-27,4.18,-21,13,.04,7);
+ B(road,-4,4.18,-22,16,.04,4.5);
+ B('#666762',4,4.18,-19.25,14,.05,6.35);
+
+
+
+ for(let x=-35;x<20;x+=2.2){
+  const m=mesh(base,rock,ore,x,4.2,-32.65);m.scale.set(1.6,.6+rand(x)*1.1,1.37)
+ }
+ sign(base,'NORTH   /   B 02',4,.57,-27,5.7,-30);
+ for(let x of [-28.7,-25.3])B(iron,x,4.94,-30,.09,1.6,.09);
+ const hopper=mesh(base,new T.CylinderGeometry(1.22,.5,1.45,4,1,true),new T.MeshStandardMaterial({color:'#b56031',side:T.DoubleSide}),18.35,4.52,-28.48);
+ hopper.rotation.y=Math.PI/4;
+ B(iron,18.35,8,-28.48,2.9,.17,3.2);
+ sign(base,'B   /   CRUSHER',2.86,.5,18.35,7.68,-26.85);
+ for(let x of [17.4,19.3])for(let z of [-29.8,-27.16])B(iron,x,6.15,z,.12,3.9,.12);
+ const belt=new T.CatmullRomCurve3([V(18.35,4.55,-28.48),V(21,5.32,-24),V(21,5.4,-8),V(20.45,5.15,9),V(12.86,3.52,14.53)]);
+ for(let i=0;i<21;i++){
+  let a=belt.getPointAt(i/21),b=belt.getPointAt((i+1)/21);
+  const piece=B(iron,...a.clone().lerp(b,.5),.63,.14,a.distanceTo(b)+.06);piece.lookAt(b);
+  if(i%3===2&&i<19)bar(base,iron,V(a.x,0,a.z),a,.095)
+ }
+ const chips=instance(scene,rock,ore,58);
+ // Workshop, inspection vehicle and response team
+ for(let x of [1.6,6,10.4])for(let z of [-16.38,-20.12])B(iron,x,5.4,z,.16,2.4,.16);
+ B(blue,6,6.67,-18.24,9.22,.2,4.32);
+ B('#435664',6,5.4,-16.33,9,2.4,.13);
+ for(let x of [3.7,8.1])sign(base,x<5?'RESCUE   /   01':'SERVICE   /   02',3.6,.45,x,6.38,-20.48).rotation.y=Math.PI;
+ for(let x of [2,5.7,6.3,9.9])B(yellow,x,4.225,-18.26,.062,.026,3.5);
+ for(let x of [2.2,9.8])B('#c33c27',x,4.62,-16.64,.75,.78,.51);
+ function worker(x,y,z,col){
+  const p=grp(base,x,y,z);
+  box(p,col,0,.71,0,.36,.48,.27);
+  box(p,pale,0,.68,0,.37,.062,.28);
+  box(p,'#c3875b',0,1.05,0,.232,.24,.24);
+  box(p,yellow,0,1.18,0,.29,.106,.34);
+  const limbs=[];
+  for(let d of [-1,1]){
+   const leg=grp(p,d*.102,.48,0);limbs.push(leg);box(leg,iron,0,-.23,0,.146,.46,.154);
+   box(leg,dark,0,-.43,.03,.155,.095,.23);
+   const arm=grp(p,d*.227,.87,0);limbs.push(arm);box(arm,col,0,-.18,0,.11,.4,.132);box(arm,dark,0,-.39,0,.113,.113,.13)
+  }
+  p.pose=(walk,work)=>limbs.forEach((l,i)=>l.rotation.x=i%2?(-work+(i===1?walk:-walk)):(i?-walk:walk));
+  return p
+ }
+ const mechanic=worker(8,4.22,-19.13,orange),tech=worker(3,4.22,-19.3,green);
+ const van=grp(base,3.72,4.22,-18.36);
+ box(van,pale,0,.46,0,2.38,.48,1);
+ box(van,blue,-.51,.91,0,.92,.5,.95);
+ box(van,pale,-.51,1.2,0,1.04,.105,1.04);
+ box(van,green,.58,.875,0,1.1,.36,.96);
+ const flash=box(van,glow('#ff9922'),-.51,1.31,0,.18,.12,.72);
+ const wheels=[];
+ for(let d of [-1,1]){
+  sign(van,'SERVICE',.85,.225,.57,.87,.49*d).rotation.y=d<0?Math.PI:0;
+  for(let x of [-.75,.73]){
+   const w=grp(van,x,.24,.48*d);wheels.push(w);
+   bar(w,dark,V(0,0,-.11),V(0,0,.11),.24);box(w,pale,0,0,0,.21,.056,.235)
+  }
+ }
+ const route=new T.CatmullRomCurve3([V(3.72,4.22,-18.36),V(2.34,4.22,-18.36),V(.1,4.22,-20.65),V(-2,4.22,-21),V(-4,4.22,-21)]);
+ // Excavator cuts a new spur on the east shelf
+ B(road,28,.005,-21,6,.05,21);
+ B(road,28,.005,1,6,.05,24);
+ for(let x of [25.33,30.67])for(let z=-31;z<10;z+=4)B(yellow,x,.19,z,.12,.39,.12);
+ sign(base,'C 03   /   ROAD WORKS',4,.52,28,1.68,-11.2);
+ for(let x of [26.2,29.8])B(iron,x,.85,-11.23,.12,1.7,.12);
+ const ex=grp(base,27,.04,-21);
+ for(let z of [-.75,.75]){
+  box(ex,dark,0,.37,z,3,.68,.54);
+  for(let x=-1.2;x<1.4;x+=.47)bar(ex,iron,V(x,.35,z-.3),V(x,.35,z+.3),.235)
+ }
+ const deck=grp(ex,0,.73,0);box(deck,yellow,-.3,.38,0,2.94,.72,2.15);
+ box(deck,blue,.24,1.31,.68,1.31,1.24,.87);box(deck,yellow,.22,1.97,.68,1.49,.13,1);
+ sign(deck,'EX 01',1,.29,-.68,.4,1.09);
+ const arm=grp(deck,.43,.63,-.33),stick=grp(arm,2.55,1.22,0),scoop=grp(stick,.5,-2.64,0);
+ for(const [root,a,b] of [[arm,V(),V(1.14,1.2,0)],[arm,V(1.14,1.2,0),V(2.55,1.22,0)],[stick,V(),V(.5,-2.64,0)]]){
+  bar(root,yellow,a,b,.21);bar(root,iron,a.clone().add(V(0,0,.22)),b.clone().add(V(0,0,.22)),.058)
+ }
+ box(scoop,iron,.2,-.23,0,.92,.44,1.14);box(scoop,iron,.57,.08,0,.18,.59,1.14);
+ const spoil=pile(scene,30.8,.04,-21,1.65,1.27,52),dump=pile(scene,27.2,.05,-25,1.46,1.32,21),dirt=mesh(scoop,rock,ore,.16,.06,0);
+ const mist=clouds(scene,22);
+ // Continuous bridge control centre with four VR stations and a dispatcher.
+ B(blue,-11.7,2.2,14.5,9.5,.21,2.85);B(pale,-11.7,4,14.5,9.5,.18,2.87);
+ B(iron,-11.7,3.12,13.17,9.42,1.75,.1);
+ for(let x of [-16.28,-13.18,-10])for(let z of [13.28,15.79])B(iron,x,2,z,.14,4,.14);
+ sign(base,'FMS   /   DISPATCH',3.1,.36,-14.65,4.2,15.9);
+ sign(base,'VR   /   03  +  04',3.92,.35,-10,4.2,15.9);
+ const lead=worker(-14.75,2.31,14.82,'#25879f');lead.rotation.y=Math.PI;
+ B('#294555',-14.75,3,14.28,2.6,.12,.72);
+ for(let x of [-15.8,-13.7])B(iron,x,2.63,14.28,.1,.68,.61);
+ const cv=document.createElement('canvas');cv.width=640;cv.height=208;
+ const g=cv.getContext('2d'),map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;
+ mesh(base,new T.PlaneGeometry(2.75,.88),new T.MeshBasicMaterial({map}),-14.75,3.47,13.52);
+ let last=-1;
+ return f=>{
+  const t=f.clock,r=f.service,phase=r?.phase;
+  const k=phase==='DISPATCH'?smooth(0,6,r.t):phase==='RETURN'?1-smooth(0,6,r.t):['WALK','REPAIR','CHECK'].includes(phase)?1:0;
+  van.position.copy(route.getPointAt(k));const dir=route.getTangentAt(k);van.rotation.y=Math.atan2(dir.z,-dir.x);
+  wheels.forEach(w=>w.rotation.z=k*39);flash.visible=k>0&&Math.sin(t*12)>0;
+  tech.visible=k===0||['WALK','REPAIR','CHECK'].includes(phase);
+  const walk=phase==='WALK'?smooth(0,2,r.t):phase==='CHECK'?1-smooth(0,3,r.t):1;
+  tech.position.set(k?-3.26-walk*.74:3,4.22,k?-21.58-walk*.62:-19.3);tech.rotation.y=Math.PI;
+  tech.pose(walk<1?.5*Math.sin(t*9):0,phase==='REPAIR'?1.22+.28*Math.sin(t*7):.18);
+  mechanic.pose(0,1.16+.3*Math.cos(t*6));lead.pose(0,1+.11*Math.sin(t*4));
+  const u=t%10,turn=smooth(2.8,5,u)-smooth(6.7,9,u),lift=smooth(1.65,3.25,u)-smooth(7.25,9.6,u);
+  deck.rotation.y=turn*1.48;arm.rotation.z=.55*lift;stick.rotation.z=.21-.48*lift;
+  scoop.rotation.z=.48*smooth(1,2.2,u)-1.61*smooth(5,6,u)+1.13*smooth(7,9,u);
+  dirt.scale.set(.44,.3,.5);dirt.visible=u>1.5&&u<5.63;
+  spoil.scale.y=1-.29*smooth(1,2,u)+.29*smooth(8,10,u);dump.scale.y=.72+.28*smooth(5,6,u)-.28*smooth(8,10,u);
+  mist(t,scoop.localToWorld(V(.2,.1,0)),u<2||u>5&&u<6.5?1:0,1.8);
+  chips(f.north?58:0,(o,i)=>{o.position.copy(belt.getPointAt(frac(i/58+t/14)));o.position.y+=.12;o.scale.setScalar(.145)});
+  if(t-last>.3||t<last){
+   last=t;g.fillStyle='#081e30';g.fillRect(0,0,640,208);g.font='bold 28px monospace';g.fillStyle='#7affd8';g.fillText('DISPATCH    A '+(f.trips-f.north)+'   B '+f.north+'    OUT '+f.shipped,16,36);
+   for(const c of f.cars){g.fillStyle=c.id===r?.id?'#ff9249':'#41d4cb';g.fillRect(18+(c.id%4)*154,60+70*Math.floor(c.id/4),12+124*c.fill,14);g.fillText('AXL 0'+(c.id+1),18+(c.id%4)*154,106+70*Math.floor(c.id/4))}
+   map.needsUpdate=true
+  }
+ }
+}
+

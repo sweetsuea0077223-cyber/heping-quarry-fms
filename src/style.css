@@ -56,7 +56,7 @@ nav button{margin:2px}
   }
   #views,#buttons{
     display:flex;flex-wrap:nowrap;overflow-x:auto;gap:4px;
-    scrollbar-width:none;-webkit-overflow-scrolling:touch;justify-content:flex-start
+    scrollbar-width:none;-webkit-overflow-scrolling:touch;justify-content:flex-start;padding-right:16px;-webkit-mask-image:linear-gradient(90deg,#000 90%,transparent);mask-image:linear-gradient(90deg,#000 90%,transparent)
   }
   #views::-webkit-scrollbar,#buttons::-webkit-scrollbar{display:none}
   nav button{margin:0;padding:6px 9px;font-size:11px;flex:0 0 auto;white-space:nowrap}
@@ -79,8 +79,15 @@ nav button{margin:2px}
 @media(min-width:821px){nav button{font-size:12px;padding:6px 9px}section{padding:9px 15px}#units label{margin:6px 0}#stats{font-size:11px}}
 .tag{font-weight:600}.dt{color:#acd9e4}
 
-#paint{font:inherit;font-size:12px;border-radius:6px;padding:5px;background:#173843;color:#ffda87;border:1px solid #738281;cursor:pointer}
+
 @media(min-width:941px) and (max-width:1100px){nav button{padding:5px 6px}}
 #boot{position:fixed;top:47%;left:50%;transform:translate(-50%,-50%);width:min(345px,90vw);padding:22px;border-radius:14px;background:#102937fa;color:white;z-index:60;box-shadow:0 16px 36px #10293745;overflow-wrap:anywhere}
 #boot strong{font-size:16px}#phase{margin:12px 0 6px}#detail{color:#b8d2dc;margin-top:6px}#loaded{width:100%;accent-color:#5de3bd}#retry{margin-top:14px;color:#102937;background:#65dec1}
 body:has(#boot) :is(nav,aside,#hide){visibility:hidden}
+
+#dispatch button{margin:4px 0;font-size:12px}
+#radar{width:100%;background:#125362;color:#9feeff}
+.repairs{display:flex;gap:6px}.repairs button{flex:1;background:#553c2a;color:#ffcc87}
+button:disabled{opacity:.62;cursor:default}
+#flow,#ticket{font-size:11px;margin:6px 0}#ticket{color:#ffca78}
+@media(min-width:941px){nav{width:min(665px,calc(100vw - 396px))}#views{display:flex;justify-content:center;flex-wrap:wrap}#views button{padding:4px 8px;font-size:12px}}

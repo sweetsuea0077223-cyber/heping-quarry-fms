@@ -35,15 +35,16 @@ function resize(){
 }
 if(isMob())document.body.classList.add('fold');
 window.onresize=resize;resize();
-const presets=[[[-8,-.5,1.5],[17,49,68]],[[0,.6,0],[5,3.8,6]],[[-27.52,5.15,-5.15],[2,9,-14]],[[4,2,0],[.05,13,15]],[[14.76,.59,9.72],[.06,12,-8.6]],[[-8,-.6,3],[0,89,.01]],[[-4,3.09,14.65],[-3.8,1.14,6.45]],[[12.25,1.04,14.53],[-3.5,1.49,5.5]],[[-8,.6,14.53],[0,23,65]]];
+const presets=[[[-1,0,-8],[12,66,83]],[[0,.6,0],[5,3.8,6]],[[-27.52,5.15,-5.15],[2,9,-14]],[[4,2,0],[.05,13,15]],[[14.76,.59,9.72],[.06,12,-8.6]],[[-1,0,-9],[0,112,.01]],[[-4,3.09,14.65],[-3.8,1.14,6.45]],[[12.25,1.04,14.53],[-3.5,1.49,5.5]],[[-1,.6,14.53],[0,26,79]],[[-27,5,-22],[2,10,-15]],[[3,4.8,-21.8],[2,13,-20]],[[27,1,-21],[5,7,11]],[[20,.8,14.53],[-4,7,11]],[[-9,3,14.56],[-1.6,2,15]],[[2,4.6,-24],[3,14,-22]]];
 function haulCenter(){
- const a=f.haul;
- return a.phase==='RETURN'?-32+49.4*smooth(3,0,a.timer):Math.max(-32,Math.min(17.4,a.x+1.72))
+ const a=f.roads[tracked];
+ return a.phase==='RETURN'?-32+63.4*smooth(3,0,a.timer):Math.max(-32,Math.min(31.4,a.x+1.72))
 }
-let haulFollow=0;
-$('paint').onchange=()=>{fleet.ops.paint($('paint').selectedIndex);go(7)};
-function go(i){view=i;let [p,d]=presets[i];ctl.target.set(...p);if(i===7)ctl.target.x=haulFollow=haulCenter();if(i===1){follow.copy(fleet.trucks[0].root.position);ctl.target.add(follow)}const pull=isMob()&&innerWidth<innerHeight?(i===0||i===5?1.46:i===8?1.71:1.28):1;cam.position.copy(ctl.target).add(V(...d).multiplyScalar(pull));ctl.update();[...$('views').children].forEach((b,j)=>b.classList.toggle('active',j===i))}
-'全景小世界 跟拍AXL 裝載站 窄道交會 破碎站 俯視 VR操作室 R560外運 聯外車道'.split(' ').forEach((n,i)=>{let b=document.createElement('button');b.onclick=()=>go(i);b.textContent=n;$('views').append(b)});go(0);
+let haulFollow=0,tracked=0;
+$('radar').onclick=()=>{if(f.emergency)return;f.radarTest();go(1)};
+for(const id of ['hydraulic','thermal'])$(id).onclick=()=>{f.requestRepair(id==='hydraulic'?'液壓異常':'冷卻異常');go(14)};
+function go(i){if(i===7)tracked=view===7?(tracked+1)%4:f.haul.id;view=i;let [p,d]=presets[i];ctl.target.set(...p);if(i===7)ctl.target.x=haulFollow=haulCenter();if(i===1){follow.copy(fleet.trucks[0].root.position);ctl.target.add(follow)}const pull=isMob()&&innerWidth<innerHeight?(i===0?1.16:i===5?1.22:i===8?1.45:1.18):1;cam.position.copy(ctl.target).add(V(...d).multiplyScalar(pull));ctl.update();[...$('views').children].forEach((b,j)=>b.classList.toggle('active',j===i))}
+'全景小世界 跟拍AXL 裝載站 窄道交會 破碎站 俯視 VR操作室 R560外運 聯外車道 北礦區 維修廠 築路 等候區 調度室 救援'.split(' ').forEach((n,i)=>{let b=document.createElement('button');b.onclick=()=>go(i);b.textContent=n;$('views').append(b)});go(0);
 for(let k of ['slip','dust','ghost','delay','loss'])$(k).oninput=()=>f.inject({[k]:$(k).type==='range'?+$(k).value:$(k).checked});
 $('reset').onclick=()=>{script=-1;f.clear()};$('demo').onclick=()=>{f.clear();pause=false;script=f.time;go(1);if(isMob()){document.body.classList.add('fold');resize()}};
 $('pause').onclick=()=>pause=!pause;$('speed').onclick=()=>speed=3-speed;$('tags').onclick=()=>$('labels').hidden=!$('labels').hidden;
@@ -58,7 +59,13 @@ function hud(){
  $('stats').textContent='● '+f.mode+'　 /　 '+Math.floor(f.time)+' s　 /　 無人車卸料 '+f.trips+' 趟 · R560 外運 '+f.shipped+' 車';$('stats').style.color=col;
  $('health').textContent='定位信心 Cloc　'+f.conf.toFixed(2);$('meter').style.cssText='background:'+col+';width:'+100*f.conf+'%';
  $('metrics').textContent='Slip '+f.slip.toFixed(2)+'　λmin '+f.lambda.toFixed(2)+'　Δ '+f.gap+' mm';$('alarm').hidden=!f.emergency;
- $('units').innerHTML=[...f.cars.map(c=>['AXL-0'+(c.id+1)+(c.id?' [SIM]':' [REAL]'),c.state]),...fleet.ops.machines.map((o,i)=>['WL-0'+(i+1)+' VR TELEOP',o.task]),['R560-01',f.haul.phase]].map(([a,b])=>'<label>'+a+'<b>'+b+'</b></label>').join('');
+ $('units').innerHTML=[...f.cars.map(c=>['AXL-0'+(c.id+1)+(c.id?' [SIM]':' [REAL]'),c.state]),...fleet.ops.machines.map((o,i)=>['WL-0'+(i+1)+' VR TELEOP',o.task]),...f.roads.map(a=>['R560-0'+(a.id+1),a.phase])].map(([a,b])=>'<label>'+a+'<b>'+b+'</b></label>').join('');
+ const job=f.service;
+ $('flow').textContent='南 '+(f.trips-f.north)+'　北 '+f.north+'　庫存 '+f.stock+'　已修 '+f.fixed+'　繞行 '+f.by;
+ $('ticket').textContent=job?job.type+'　'+(job.id<0?'等待北線滿載車':'AXL-0'+(job.id+1))+' · '+({'SELECT':'選車','PULL OVER':'靠邊','DISPATCH':'維修車出勤','WALK':'技師下車','REPAIR':'現場檢修','CHECK':'複檢撤離','RETURN':'維修車返廠','MERGE':'等候空檔','REJOIN':'併回車道'})[job.phase]:'維修車待命 · AXL-09 例行保養';
+ $('hydraulic').disabled=$('thermal').disabled=!!job||f.emergency;
+ $('radar').disabled=f.emergency||f.radar;
+ $('radar').textContent=f.radar?'雷達輔助中 · '+Math.ceil(f.radarEnd-f.clock)+' 秒':'粉塵遮蔽 · 雷達續行';
  $('log').innerHTML=f.logs.map(([t,m])=>Math.floor(t)+'s　'+m).join('<br>')
 }
 let prev=performance.now(),last=0,frames=0,fpsT=performance.now(),fps=0;
@@ -69,9 +76,10 @@ function tick(now){
  fleet.update(f);yard.update(f);
  if(view===7){const dx=haulCenter()-haulFollow;cam.position.x+=dx;ctl.target.x+=dx;haulFollow+=dx}
  if(view===1){let a=fleet.trucks[0].root.position,d=a.clone().sub(follow);cam.position.add(d);ctl.target.add(d);follow.copy(a)}
- ctl.update();wheelDetail();if(view===6||cam.position.distanceTo(V(-4,3.09,15))<12)fleet.ops.feed(r,now/1000);if(now-shadowT>120){r.shadowMap.needsUpdate=true;shadowT=now}r.render(s,cam);if(window.bootReady){window.bootReady();window.bootReady=null}
- const placed=[];for(let [o,b,h] of fleet.labels){let p=o.position.clone();p.y+=h;p.project(cam);let x=(1+p.x)*innerWidth/2,y=(1-p.y)*innerHeight/2;
-  if((view===0||view===5)&&b.textContent.includes("WL-")||b.hidden||Math.abs(p.z)>1||view===6||x<40||x>innerWidth-40||y<34||y>innerHeight-6){b.style.display='none';continue}
+ ctl.update();wheelDetail();if(view===6||view===13||cam.position.distanceTo(V(-4,3.09,15))<12)fleet.ops.feed(r,now/1000);if(now-shadowT>120){r.shadowMap.needsUpdate=true;shadowT=now}r.render(s,cam);if(window.bootReady){window.bootReady();window.bootReady=null}
+ const placed=[],mobSlim=isMob()&&(view===0||view===5);for(let [o,b,h] of fleet.labels){let p=o.position.clone();p.y+=h;p.project(cam);let x=(1+p.x)*innerWidth/2,y=(1-p.y)*innerHeight/2;
+  const keepMob=b.textContent.startsWith('AXL-01')||b.textContent.startsWith('R560-01')||b.textContent.startsWith('Δ');
+  if((mobSlim&&!keepMob)||(view===0||view===5)&&b.textContent.includes("WL-")||b.hidden||Math.abs(p.z)>1||view===6||view===13||x<40||x>innerWidth-40||y<34||y>innerHeight-6){b.style.display='none';continue}
   // 標籤防重疊：與已放置標籤太近就往上疊
   for(let k=0;k<6;k++){let hit=placed.find(q=>Math.abs(q[0]-x)<130&&Math.abs(q[1]-y)<21);if(!hit)break;y=hit[1]-22}
   placed.push([x,y]);b.style.left=x+'px';b.style.top=y+'px';b.style.display=''}

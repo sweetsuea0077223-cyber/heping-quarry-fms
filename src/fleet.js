@@ -30,7 +30,7 @@ export async function vehicles(scene,yard){
    const path='./assets/models/'+n+'.glb'+(compressed?'.gz':'');
    const abort=new AbortController();
    let timer;
-   const reset=()=>{clearTimeout(timer);timer=setTimeout(()=>abort.abort(),25000)};
+   const reset=()=>{clearTimeout(timer);timer=setTimeout(()=>abort.abort(),45000)};
    try{
     reset();
     const res=await fetch(path+(attempt?'?retry='+Date.now():''),{signal:abort.signal});
@@ -60,9 +60,11 @@ export async function vehicles(scene,yard){
  let original=new T.MeshStandardMaterial({vertexColors:true,metalness:.19,roughness:.49,side:T.DoubleSide});
  for(let a of [ax,wl,tractor])a.traverse(o=>{if(o.isMesh){o.material=original;o.castShadow=true;o.receiveShadow=true}});
  const ops=operations(scene,yard,wl,tractor,pin,ore);
+ const maintenance=ax.clone();maintenance.scale.setScalar(4);maintenance.position.set(8,4.25,-18.2);scene.add(maintenance);
+ const radar=grp(scene);for(let i=-3;i<=3;i++){const ray=line(radar,2,'#54ddff');write(ray,[V(1.3,.55,0),V(5,.55,i*.52)])}
  let trucks=[],beams=[];
  const beamGeo=new T.ConeGeometry(.75,3.2,16,1,true);beamGeo.rotateZ(Math.PI/2);beamGeo.translate(1.6,0,0);
- for(let i=0;i<4;i++){
+ for(let i=0;i<8;i++){
   let root=grp(scene),model=ax.clone(),body=grp(root);body.add(model);body.scale.setScalar(scale);
   sign(body,'SCANIA',.11,.026,.338,.112,0).rotation.y=Math.PI/2;
   for(let side of [-1,1])sign(body,'0'+(i+1),.067,.042,.157,.129,side*.1025,'#fff4ca','#8e2d11').rotation.y=side<0?Math.PI:0;
@@ -80,7 +82,7 @@ export async function vehicles(scene,yard){
  for(let j of [-1,1])for(let s of [-1,1])bar(arrow,glow('#ffd633'),V(0,0,j<0?0:1),V(s*.08,0,j<0?.14:.86),.017);
  let border=grp(truck),led=glow('#39ff99');for(let j of [-1,1]){
  box(border,led,0,0,j*.56,3.13,.036,.052);box(border,led,j*1.54,0,0,.05,.036,1.15)}
- let dust=particles(truck,35,new T.MeshBasicMaterial({color:0xffefca,opacity:.17,transparent:true,depthWrite:false})),fall=particles(scene,65),skid=grp(truck);
+ let dust=particles(truck,35,new T.MeshBasicMaterial({color:0xffefca,opacity:.17,transparent:true,depthWrite:false})),falls=[particles(scene,65),particles(scene,65)],skid=grp(truck);
  for(let j of [-1,1])box(skid,glow('#ff5425'),-1.86,.065,.35*j,2.3,.024,.092);
  function scan(color,opacity){
   const g=new T.BufferGeometry();
@@ -91,13 +93,13 @@ export async function vehicles(scene,yard){
  const normal=scan('#19dd90',.55),scatter=scan('#ff4325',1),hits=particles(truck,52,glow('#ff532c'));
  function rod(o,a,b){let u=b.clone().sub(a);o.position.copy(a).lerp(b,.5);o.scale.y=u.length();o.quaternion.setFromUnitVectors(V(0,1,0),u.normalize())}
  function update(f){
-  let load=f.cars.find(c=>c.job==='LOADING'),dump=f.cars.find(c=>c.job==='DUMPING'),t=(load?.work||0)-((load?.work||0)>=10?6:0);
+  let load=f.cars.slice(0,4).find(c=>c.job==='LOADING'),dump=f.cars.slice(0,4).find(c=>c.job==='DUMPING'),t=(load?.work||0)-((load?.work||0)>=10?6:0);
   const level=f.emergency?'#ff3325':f.mode==='NORMAL'?'#12ff96':'#ffb618';
   let side=f.gap*.014*smooth(9,15,Math.abs(f.cars[0].s-dumpS)),noise=f.lambda<.5;
   trucks.forEach(({root,body,model,wheels,status,fill,bed,label,link,spark,ram},i)=>{
    let c=f.cars[i],{p,dir,lat}=drivePose(c);root.position.copy(p);root.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(dir,lat.clone().cross(dir),lat));
    body.position.z=i?0:side;
-   let steering=pose(c.s+.8).dir.dot(lat);
+   let steering=i>=4?0:pose(c.s+.8).dir.dot(lat);
    wheels.forEach((o,j)=>{o.rotation.order='YZX';o.rotation.y=j<4?-steering*.68:0;o.rotation.z=-(j<4?c.distance:c.rear)/.156});
    model.getObjectByName('rotor').rotation.y=f.time*13;
    bed.rotation.z=c.job==='DUMPING'?.73304*(smooth(.25,1.52,c.work)-smooth(2.72,3.92,c.work)):0;
@@ -110,6 +112,7 @@ export async function vehicles(scene,yard){
    write(link,Array.from({length:41},(_,j)=>yard.tower.clone().lerp(end,j/40).add(V(0,Math.sin(j*Math.PI/40)*3,0))));
    let v=((broken?Math.floor(f.time*4)/4:f.time)*.46+i*.23)%1;spark.position.copy(yard.tower).lerp(end,v).y+=Math.sin(Math.PI*v)*3
   });
+  radar.visible=f.radar;radar.position.copy(truck.position);radar.quaternion.copy(truck.quaternion);
   let gh=f.inputs.ghost||side>.28;ghost.visible=ghostline.visible=arrow.visible=gh;arrow.position.set(.22,1.26,0);arrow.scale.z=Math.max(side,.13);gapLabel.hidden=!gh;gapLabel.textContent='Δgap  '+f.gap+' mm  /  '+side.toFixed(2)+' m';
   border.position.set(0,.058,side);border.scale.setScalar(f.factor);led.color.set(level);if(f.emergency)led.color.multiplyScalar(.78+.22*Math.cos(10*f.time));
   skid.visible=f.slip>.5;skid.position.z=side;
@@ -125,10 +128,13 @@ export async function vehicles(scene,yard){
   normal.attributes.position.needsUpdate=scatter.attributes.position.needsUpdate=true;
   hits(pts.length,(i,o)=>o.position.copy(pts[i]));
   ops.update(f,trucks,load,dump);
-  const bucket=ops.machines[(load?.work||0)>=10?1:0].bucket;
+  for(let region=0;region<2;region++){
+  const group=f.cars.slice(region*4,region*4+4),load=group.find(c=>c.job==='LOADING'),dump=group.find(c=>c.job==='DUMPING'),fall=falls[region],t=(load?.work||0)-((load?.work||0)>=10?6:0);
+  const bucket=ops.machines[2*region+((load?.work||0)>=10?1:0)].bucket;
   let unloading=dump&&dump.work>1.23&&dump.work<2.67,loading=load&&t>6.55&&t<7.51;
   let lip=bucket.localToWorld(V(.139,-.03,0)),rear=dump?trucks[dump.id].bed.localToWorld(V(-.052,.089,0)):V();
-  fall((loading?32:0)+(unloading?32:0),(i,o)=>{let q=(f.clock*2.8+i*.371)%1,first=loading&&i<32,a=first?lip:rear,b=first?yard.station.clone().add(V(-.52,.52,0)):V(yard.hx,.55,yard.hz);o.position.copy(a).lerp(b,q*q);if(!first){o.position.x=a.x+(b.x-a.x)*q;o.position.y+=.74*Math.sin(q*Math.PI)}o.position.x+=.18*Math.sin(i);o.position.z+=.16*Math.cos(i*6.1);o.scale.setScalar(.066)})
+  fall((loading?32:0)+(unloading?32:0),(i,o)=>{let q=(f.clock*2.8+i*.371)%1,first=loading&&i<32,a=first?lip:rear,b=first?(region?V(-27,4.2,-25.52):yard.station.clone()).add(V(-.52,.52,0)):V(yard.hx,region?4.75:.55,region?-28.48:yard.hz);o.position.copy(a).lerp(b,q*q);if(!first){o.position.x=a.x+(b.x-a.x)*q;o.position.y+=.74*Math.sin(q*Math.PI)}o.position.x+=.18*Math.sin(i);o.position.z+=.16*Math.cos(i*6.1);o.scale.setScalar(.066)})
+ }
  }
  return {ops,trucks,rig:ops.machines[0].rig,update,beams,labels:[...ops.labels,...trucks.map(t=>[t.root,t.label,1.39]),[truck,gapLabel,1.78]]}
 }
