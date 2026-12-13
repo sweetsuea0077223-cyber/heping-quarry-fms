@@ -134,7 +134,7 @@ export class Fleet{
    if(allowed<.08&&state!=='WAIT BAY')state=wrap(loadS-c.s)<20?'QUEUING_LOAD':'HOLD';
    const entry=pass.find(p=>Math.abs(p-c.s)<10.7&&c.s<p+9.4);
    if(entry!==undefined){
-    if(this.lock<0&&c.s>=entry-10.3&&c.s<entry+9.4) {this.lock=id;this.note('窄道預約 • 0'+(id+1))}
+    if(this.lock<0&&!reserveMiddle(j)&&c.s>=entry-10.3&&c.s<entry+9.4) {this.lock=id;this.note('窄道預約 • 0'+(id+1))}
     if(this.lock!==id){allowed=Math.min(allowed,entry-10.1-c.s);state='WAIT_PASSING'}
     else {
      if(!c.detour&&ds>=9&&(this.bypass||j?.type==='tow'&&j.site))c.detour=entry;
@@ -266,20 +266,30 @@ function dispatchRoad(f,dt){
 export const bays=[15,mid+10,half+8];
 const cut=(z)=>z<=-7?4.2:z< -3?2+(-3-z)*.55:z<=2?2:z>=5?0:2*(5-z)/3;
 export const curve=(...nodes)=>new CatmullRomCurve3(nodes.map(([x,z,y])=>V(x,y??cut(z),z)),false,'catmullrom',.32);
-export const towPath=curve([0,0],[-3.8,0],[-6,-.7],[-7,-2.8],[-7,-4],[-7,-6],[-7,-7.5],[-7,-12],[-7,-18.35],[-7,-21.7]);
+export const towPath=curve([0,0],[-3.8,0],[-6,-.7],[-7,-2.8],[-7,-4,2.37],[-7,-6,3.52],[-7,-7.5,4.13],[-7,-12],[-7,-18.35],[-7,-21.7]);
 export const homePath=curve([-7,-18.35],[-7,-15],[-7,-12],[-6.8,-10],[-5.3,-8.52],[-3,-8.52,4.13]);
-const depot=[-4.5,-18.3],common=[depot,[-4.5,-12],[-4.5,-7.2],[-4.5,-4],[-4.5,-2.9]];
+const depot=[-4.5,-18.3],common=[depot,[-4.5,-12],[-4.5,-7.5,4.13],[-4.5,-6,3.52],[-4.5,-4,2.37],[-4.5,-2.65,2]];
 export const routes={
- tow:curve(...common,[-3,-2.78]),
- upper:curve(depot,[-4.5,-13],[-5,-8],[-8,-6.3,4.2],[-11,-6.3,4.2]),
- sensor:curve(...common,[-5.65,-3.2],[-6.68,-3.42,2.02]),
- mud:curve(...common,[1,-3.1],[5,-3.24,2.05]),
- lower:curve(...common,[-4.5,0],[-4.5,2],[-4.5,5],[-2,6.1],[1,6.1]),
+ tow:curve(...common,[-3,-2.48,2]),
+ upper:curve(depot,[-4.5,-13],[-5,-8.6],[-8.7,-8.18,4.2],[-11,-6.3,4.2]),
+ sensor:curve(...common,[-5.65,-2.56,2],[-6.68,-2.61,2]),
+ mud:curve(...common,[-3.2,-2.72,2],[1,-2.99,2],[5,-3.24,2.05]),
+ lower:curve(...common,[-4.5,0],[-5.2,1.94,2],[-8.6,2.36,2],[-10.8,3.44,1.77],[-10.18,5.17,1.39],[-8.24,5.92,.65],[-7,6.1,.2],[-5.3,6.1,0],[-2,6.1],[1,6.1]),
 };
 export function routePose(path,d,reverse=false){
  const u=clamp(d/path.getLength()),p=path.getPointAt(u),dir=path.getTangentAt(u);
  if(reverse)dir.negate();
  return {p,dir,lat:V(-dir.z,0,dir.x).normalize()}
+}
+// Use the grade under both axles instead of pitching the whole chassis at a single knot.
+export function travelPose(path,d){
+ const a=routePose(path,d),l=path===towPath?1.24:.96,len=path.getLength();
+ const lo=Math.max(0,d-l),hi=Math.min(len,d+l);
+ const p=path.getPointAt(lo/len),q=path.getPointAt(hi/len);
+ const tilt=Math.asin(clamp((q.y-p.y)/(hi-lo),-.95,.95));
+ a.p.y=Math.max(a.p.y,p.y+(q.y-p.y)*(d-lo)/(hi-lo));
+ a.dir.y=0;a.dir.normalize().multiplyScalar(Math.cos(tilt));a.dir.y=Math.sin(tilt);
+ return a
 }
 const stationOf={tow:mid,mud:mid-12,sensor:bays[1],vr:bays[0],slow:bays[0],heat:bays[2]};
 const slotShift=[2.14,2.12,2.14];
@@ -314,6 +324,9 @@ function finishIncident(f){
  const c=f.cars[f.inc.id];c.off=false;c.custom=null;c.shift=0;c.speed=0;
  f.recovered++;f.note('AXL-0'+(c.id+1)+' • RESTORED');f.inc=null;f.manualTech=false
 }
+function reserveMiddle(j){
+ return j?.route==='lower'&&['DISPATCH','DEPART'].includes(j.phase)
+}
 function crossing(j){
  return j.phase==='DISPATCH'&&(j.vanPose?.p.z< -5.3||j.type==='tow'&&j.towPose?.p.z< -5.3)
   ||j.phase==='DEPART'&&j.vanPose?.p.z< -2.3&&j.vanPose.p.z> -15
@@ -323,6 +336,7 @@ function inBox(p){return p.x>=-10.6&&p.x<=-.6&&p.z< -6.1&&p.z> -14}
 function incidentStep(f,dt){
  const j=f.inc;if(!j)return;
  const c=f.cars[j.id],path=routes[j.route],len=path.getLength(),end=towPath.getLength(),heavy=j.type==='tow';
+ if(reserveMiddle(j)&&f.lock>=0)return;
  if(crossing(j)&&f.cars.slice(0,4).some(a=>a!==c&&inBox(drivePose(a).p)))return;
  j.t+=dt;const t=j.t;
  switch(j.phase){
@@ -357,7 +371,7 @@ function incidentStep(f,dt){
   break;
  case 'TOW':{
   let d=Math.min(end-3.44,1.66*t);j.tow=d+3.44;
-  c.custom=routePose(towPath,d);c.distance+=1.66*dt;c.rear=c.distance;
+  c.custom=travelPose(towPath,d);c.distance+=1.66*dt;c.rear=c.distance;
   if(d>=end-3.44)phase(f,'SHOP');break}
  case 'SHOP':{
   const angle=Math.PI*smooth(2,5,t);
@@ -369,7 +383,7 @@ function incidentStep(f,dt){
   break;
  case 'RETURN TO LINE':{
   const d=Math.min(t*1.7,homePath.getLength());
-  c.custom=routePose(homePath,d);c.distance+=dt*1.7;c.rear=c.distance;
+  c.custom=travelPose(homePath,d);c.distance+=dt*1.7;c.rear=c.distance;
   if(d>=homePath.getLength()){c.s=26;finishIncident(f)}break}
  case 'WINCH':{
   const next=j.target+1.64*smooth(0,3,t);
@@ -384,15 +398,18 @@ function incidentStep(f,dt){
   if(c.s>=j.target+4.5)finishIncident(f);break
  }
  if(f.inc){
-  j.vanPose=routePose(path,j.van);j.towPose=routePose(towPath,j.tow);
+  j.vanPose=travelPose(path,j.van);j.towPose=travelPose(towPath,j.tow);
   if(j.site){
    const v=j.vanPose.p,q=j.site;
    const axis=q.clone().sub(v).normalize(),span=v.distanceTo(q);
    j.tech=v.clone().lerp(q,(1-j.walk)*Math.min(.42,1.25/span)+j.walk*(1-(Math.abs(axis.x)>.85?1.83:1.13)/span));
-   if(j.type==='sensor'){
+   if(j.type==='tow'){
+    j.tech.x=-1.62-.13*j.walk+(j.side||0)*.35;
+    j.tech.z=-1.9+.75*j.walk
+   }else if(j.route==='sensor'){
     const u=smooth(0,.53,j.walk);
     j.tech.x=v.x-1.02-u*.49-smooth(.48,1,j.walk)*3.06;
-    j.tech.z=v.z+.83+.38*u+(j.side||0)
+    j.tech.z=v.z+.82-.54*u+(j.side||0)*.5
    }else j.tech.addScaledVector(V(-axis.z,0,axis.x),(j.side||0)+(Math.abs(axis.x)>.85?Math.sign(axis.x)*.92*j.walk:0));
    j.tech.y=q.y
   }
@@ -404,7 +421,7 @@ function restrictions(f,c){
  if(f.service&&['WALK','REPAIR','CHECK'].includes(f.service.phase)&&c.id!==f.service.id&&(near(pos,V(-4,4.2,-21),4.7)||near(pos,V(-4,4.2,-22.2),4.7)))return 'HUMAN HOLD';
  if(!other)return '';
  if(j.human&&(near(pos,j.tech,4.7)||near(pos,j.vanPose?.p,4.7)))return 'HUMAN HOLD';
- if(!j.site||c.id>=4)return '';
+ if(!j.site||c.id>=4||reserveMiddle(j)&&f.lock===c.id)return '';
  if(j.phase==='RETURN TO LINE'&&near(pos,V(-6,4.2,-10),5))return 'CROSSING HOLD';
  if(crossing(j)&&pos.z< -6.1&&pos.z> -14){
   if(inBox(pos))return '';

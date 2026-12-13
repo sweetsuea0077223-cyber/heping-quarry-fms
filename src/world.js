@@ -34,7 +34,7 @@ export function world(scene){
  }
  for(let i=0;i<85;i++){
   let x=R()*40-20,z=R()<.5?-4.25:5.2;
-  if((z<0&&x<-6)||Math.abs(x)>10)continue;
+  if((z<0?x<7:x<4)||Math.abs(x)>10)continue;
   for(let k=0;k<3;k++)stone(x,z<0?2.42:.51,z+R()*.55,.26+R()*.61,.36+R()*.37,.38,pick(chips))
  }
  B(iron,-8,-3.1,16.12,25,1.55,.2);sign(base,'HEPING QUARRY FMS MICRO-WORLD    ·    NTUT i-CAR CONCEPT',24,1.06,-8,-3.1,16.23,'#f5d697','#354350');
@@ -42,7 +42,7 @@ export function world(scene){
  function height(x,z){
   let best=1e6,Y=0;
   for(let v of road){let d=(x-v.x)**2+(z-v.z)**2;if(d<best){best=d;Y=v.y}}
-  let r=Math.sqrt(best),inBank=z<-13.5||x< -34&&z< -3;
+  let r=Math.sqrt(best),inBank=z<-13.5&&(x< -9.5||x> -2.5)||x< -34&&z< -3;
   if(z<-5&&x< -4&&x> -18)Y=4.2;
   if(x< -19)Y=Y+(4.2-Y)*smooth(-19,-21,x)*smooth(9,5,z);
   if(x>-17&&x<13&&z>-7&&z<7)Y=z< -3?2+(-3-z)*.55:z<=3.95?2:z<5.65?2*(5.65-z)/1.7:0;
@@ -52,6 +52,8 @@ export function world(scene){
   if(x>=-6.5&&x<=6.4&&z>=-4.12&&z< -2.1)Y=Math.min(Y,2);
   if(x>=-18.5&&x<=-10&&z>=-7.6&&z< -5.25)Y=4.2;
   if(x>=-.5&&x<=8.5&&z>=5.1&&z<7.8)Y=0;
+  if(x>=-9&&x<=-2&&z>-7.7&&z< -1.5)Y=Math.min(Y,2+2.2*smooth(-3,-7.6,z));
+  if(x>-13&&x<-2&&z>=2.4&&z<7.6)Y=Math.min(Y,2*smooth(6,2.45,z));
   if(z>=13||x>4&&z>6||z>7&&x> -2)Y=0;
   return Math.max(-.08,Y-.091+(inBank?Math.floor(Math.max(0,r-3)*.86)*.82:0))
  }
@@ -60,7 +62,7 @@ export function world(scene){
  let a=ground.attributes.position,colors=[];
  for(let i=0;i<a.count;i++){let x=a.getX(i),z=a.getZ(i),y=height(x,z);a.setY(i,y+.048*R());colors.push(...new T.Color(y>4.6?'#7d995d':'#bab6a7').multiplyScalar(.83+.2*R()).toArray())}
  ground.setAttribute('color',new T.Float32BufferAttribute(colors,3));ground.computeVertexNormals();mesh(base,ground,new T.MeshStandardMaterial({vertexColors:true,flatShading:true}));
- for(let x=-36.5;x<21;x+=1){let h=height(x,-16);B('#999589',x,h/2-.1,-15.84,1,h+.1,.32)}
+ for(let x=-36.5;x<21;x+=1){if(x>=-8.5&&x<=-3.5)continue;let h=height(x,-16);B('#999589',x,h/2-.1,-15.84,1,h+.1,.32)}
  for(let x of [-36.9,20.9])for(let z=-15.75;z<16;z+=.5){let h=height(x,z);B('#a09b8e',x,h/2-.1,z,.2,h+.1,.5)}
  for(let i=0;i<150;i++){
   let x=-36+56*R(),z=-15.5+1.8*R();if(i<50){x=-36+1.12*R();z=-14+11*R()}
@@ -97,7 +99,7 @@ export function world(scene){
  }
  for(let [x,y,z] of [[-29,4.2,-10],[12,0,10]])B('#948d80',x,y-.146,z,7.4,.29,6);
  for(let d=6;d<L-4;d+=.46)for(let side of [-1,1]){
-  if(d<29||d>L-17||Math.abs(d-mid)<17)continue;const v=across(d,side*3.18);stone(v.x,v.y,v.z,.27+R()*.18,.23+R()*.25,.27,pick(chips));
+  if(d<29||d>L-17||Math.abs(d-mid)<17)continue;const v=across(d,side*3.18);if(v.z>5&&v.z<8&&v.x>-13&&v.x<-2)continue;stone(v.x,v.y,v.z,.27+R()*.18,.23+R()*.25,.27,pick(chips));
   if(Math.floor(d*10)%23<5){B(iron,v.x,v.y+.44,v.z,.09,.9,.09);B(ochre,v.x,v.y+.81,v.z,.113,.22,.113)}
  }
  for(let d=8;d<L-3;d+=8){
@@ -108,8 +110,8 @@ export function world(scene){
  strip(mid-16,mid-9,5.45,new T.MeshStandardMaterial({color:0x928c75,roughness:.09}),.023);
  for(let i=0;i<8;i++){let v=across(mid-15+R()*5,R()*4-2);stone(v.x,v.y+.036,v.z,.65,.016,.45,'#727e7e').rotation.set(0,R(),0)}
  for(let side of [-1,1]){
-  for(let d=mid-2;d<mid+2;d+=.5){let v=across(d,side*1.67);B(Math.floor(d*2)%2?ochre:dark,v.x,2.21,v.z,.505,.42,.34)}
-  let x=side*6.9,z=side*4.55;B(iron,x,3,z,.1,2,.1);B(dark,x,3.98,z,.5,1,.42);
+  for(let d=mid-2;d<mid+2;d+=.5){let v=across(d,side*1.67);if(side>0&&v.x<-.62)continue;B(Math.floor(d*2)%2?ochre:dark,v.x,2.21,v.z,.505,.42,.34)}
+  let x=side<0?-9.4:6.9,z=side<0?-5.35:4.55;B(iron,x,3,z,.1,2,.1);B(dark,x,3.98,z,.5,1,.42);
   for(let n=0;n<2;n++)signals.push(mesh(base,rock,glow('#38ffa1'),x,4.17-n*.42,z+.213).scale.setScalar(.174)&&base.children.at(-1))
  }
  function pile(x,y,z,r){
@@ -123,7 +125,7 @@ export function world(scene){
   for(let s of [-1,1])B(iron,x+s*w*.41,y+.52,z,.074,1.12,.074);
   sign(base,t,w,.63,x,y+1.07,z+.04)
  }
- board(-28,4.2,-12.72,'01    /    LOAD BAY',4);board(-19,4.2,-12.73,'STAGING',3);board(1,2,-4.01,'PASSING BAY',4);board(10,2,-3.8,'SLIP ZONE',3);
+ board(-28,4.2,-12.72,'01    /    LOAD BAY',4);board(-19,4.2,-12.73,'STAGING',3);board(1,2.55,-4.9,'PASSING BAY',4);board(10,2,-3.8,'SLIP ZONE',3);
  // Clear-span dispatch bridge over the public haul road.
  for(const x of [-6.9,-1.1])for(const z of [13.28,15.78]){
   B(iron,x,1.14,z,.22,2.35,.2);

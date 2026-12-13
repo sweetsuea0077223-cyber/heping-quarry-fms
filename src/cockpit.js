@@ -85,17 +85,17 @@ function displays(s,fleet,rescue){
 }
 export function cockpit(f,fleet,rescue,s,cam,ctl,go,resize,run){
  const keys=new Set(),paint=displays(s,fleet,rescue);
- let pan=0,pitch=0,drag=null,assist='',last=0;
+ let lastPhase,pan=0,pitch=0,drag=null,assist='',last=0;
  const buttons=$('actions'),load=()=>f.cars.slice(0,4).find(c=>c.job==='LOADING');
  function leave(){
   if(!f.role)return;
   if(f.role==='desk')f.hold=false;
   f.role='';f.manualLoader=null;f.manualTech=false;keys.clear();assist='';drag=null;
-  document.body.classList.remove('playing');ctl.enabled=true;resize();go(0)
+  document.body.classList.remove('playing','technician');ctl.enabled=true;resize();go(0)
  }
  const opts={
  loader:[['w','前進','Drive'],['s','後退','Back'],['a','左轉','Left'],['d','右轉','Right'],['arrowup','舉臂','Lift'],['arrowdown','降臂','Lower'],['q','鏟入','Scoop'],['e','倒料','Tip'],['bank','對準土堆','Face pile'],['dock','對準車斗','Dock']],
- tech:[['w','靠近','Forward'],['s','後退','Back'],['a','左移','Left'],['d','右移','Right'],['cone','1 放錐警戒','1 Cones'],['walk','2 走近故障車','2 Approach'],['work','3 檢修 / 掛架','3 Repair / Rig'],['leave','4 淨空撤離','4 Withdraw']],
+ tech:[['w','靠近','Forward'],['s','後退','Back'],['a','左移','Left'],['d','右移','Right'],['cone','1 放錐警戒','1 Cones'],['walk','2 走近故障車','2 Approach'],['work','3 檢修 / 掛架','3 Repair / Rig'],['leave','4　確認淨空並上車','4　Withdraw'],['advance','快轉到現場','Skip to site'],['finish','返回全景','Back to overview']],
  desk:[['fault','訊號異常','Drop link'],['relay','切換中繼','Relay'],['hold','窄道停讓','Hold'],['detour','開啟繞行','Bypass'],['slow','靠邊讓行','Yield'],['tow','派拖吊','Tow'],['sensor','派搶修','Repair'],['reset','核准復歸','Restart']]
  };
  function enter(role){
@@ -108,6 +108,7 @@ export function cockpit(f,fleet,rescue,s,cam,ctl,go,resize,run){
    f.manualLoader={x:p.x,z:p.z,yaw:m.rig.rotation.y,arm:m.arm.rotation.z,tilt:0,fill:0,travel:0,pour:0,dust:0}
   }
   if(role==='tech'){
+   document.body.classList.add('technician');lastPhase=null;f.hold=false;
    if(!f.inc)incident(f,'tow');
    f.manualTech=true
   }
@@ -118,8 +119,14 @@ export function cockpit(f,fleet,rescue,s,cam,ctl,go,resize,run){
    b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>keys.delete(key);
    b.onclick=()=>command(key);buttons.append(b)
   }
+  if(role==='tech')technician(f.inc)
  }
  function command(k){
+  if(f.role==='tech'&&k==='finish')return leave();
+  if(f.role==='tech'&&k==='advance'){
+   for(let n=0;n<4500&&f.inc&&!f.emergency&&!['SECURE','ON FOOT','CLEAR'].includes(f.inc.phase);n++)f.step(.04);
+   return
+  }
   if(f.role==='tech'){if(k==='walk'&&f.inc?.phase==='ON FOOT')assist=k;action(f,k)}
   if(f.role==='loader'&&['bank','dock'].includes(k))assist=k;
   if(f.role==='desk'){
@@ -139,6 +146,7 @@ export function cockpit(f,fleet,rescue,s,cam,ctl,go,resize,run){
   if(k==='escape')return leave();
   if(k.startsWith('arrow'))e.preventDefault();
   keys.add(k);if('wasd'.includes(k))assist='';
+  if(f.role==='tech'&&k===' '){e.preventDefault();if(!e.repeat)buttons.querySelector('button:not([hidden]):not([disabled]):not([data-key=w]):not([data-key=a]):not([data-key=s]):not([data-key=d])')?.click();return}
   if(!e.repeat&&/^\d$/.test(k))buttons.children[(+k-1)+(f.role==='tech'?4:0)]?.click()
  });
  addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>keys.clear());
@@ -181,6 +189,38 @@ export function cockpit(f,fleet,rescue,s,cam,ctl,go,resize,run){
    const amount=Math.min(dt*1.62,m.fill);m.fill-=amount;c.fill=clamp(c.fill+amount*.5);if(c.fill>.99999)c.fill=1;m.pour=.22
   }
  }
+ function technician(j){
+  const phase=j?.phase,approaching=phase==='APPROACH'||phase==='DISPATCH',walking=phase==='ON FOOT',busy=phase==='HITCH'||phase==='REPAIR';
+  const ready=walking&&j.walk>=.94,auto=assist==='walk'&&!ready;
+  const work=({tow:tr('掛接拖架','Attach tow bar'),mud:tr('接上牽引索','Connect winch'),sensor:tr('校準感測器','Calibrate sensor'),heat:tr('檢修冷卻系統','Service cooling')})[j?.type];
+  let step=approaching?0:phase==='SECURE'?1:walking&&!ready?2:ready||busy?3:phase==='CLEAR'?4:5;
+  let key=['advance','cone','walk','work','leave','advance'][step];
+  if(busy||walking&&auto)key='';
+  if(!j)key='finish';
+  if(f.emergency)key='finish';
+  const hint=f.emergency?tr('全場急停。退出後請在調度面板核准復歸。','Emergency stop. Exit and reset in Dispatch.'):
+   !j?tr('救援完成，故障車已恢復勤務。','Recovery complete. Vehicle back in service.'):
+   approaching?(phase==='APPROACH'?tr('等待礦卡到達故障點。可快轉，不用開車。','Waiting for the breakdown. Skip ahead or watch.'):tr('搶修車自動前往現場。抵達後再下車。','Automatic dispatch. Wait for arrival or skip ahead.')):
+   step===1?tr('車隊已啟動停讓。先在故障車周圍放置警示錐。','Traffic protection active. Set cones around the truck.'):
+   step===2?(auto?tr('正在步行靠近，抵達後會顯示作業按鈕。','Walking to the truck. Wait for the action button.'):tr('點一下自動走近，或按住 W 前進。','Tap to walk automatically or hold W to advance.')):
+   busy?tr('作業中，請等候完成再撤離。','Work in progress. Wait before withdrawing.'):
+   step===3?tr('已到作業位置。請按下方按鈕完成作業。','In position. Use the button below to start work.'):
+   step===4?tr('作業完成。確認淨空後收錐、上車。','Work complete. Check clearance and return to the van.'):
+   tr('人員撤離與車輛復歸由系統接手，可快轉看結果。','Automatic withdrawal and recovery. Watch or skip ahead.');
+  const caption=step>0&&step<5?step+' / 4　':'';
+  $('taskHint').textContent=caption+hint;
+  $('taskMeter').value=!j?1:approaching?0:busy?.5+.25*clamp(j.t/(phase==='HITCH'?5:6)):walking?.25+.25*j.walk:Math.min(1,(step-1)/4);
+  for(const b of buttons.querySelectorAll('button')){
+   const k=b.dataset.key,move=k.length===1;
+   b.hidden=move?(!walking||ready||auto):k!==key;b.disabled=b.hidden;
+   if(k==='advance')b.textContent=approaching?tr('快轉到現場  »','Skip to site  »'):tr('快轉到復歸  »','Skip to result  »');
+   if(k==='work')b.textContent='3　'+work;
+   if(k==='walk')b.textContent=tr('2　自動走近故障車','2　Walk to truck');
+   if(k==='finish')b.textContent=tr('返回全景','Back to overview')
+  }
+  if(lastPhase!==phase){lastPhase=phase;pan=pitch=0;last=-1}
+  return j?'AXL-0'+(j.id+1)+' · '+status(phase)+(j.human?tr(' · 人員禁行區',' · HUMAN ZONE'):''):tr('任務完成','Mission complete')
+ }
  function render(now){
   paint(f,now);if(!f.role)return;
   const j=f.inc,role=f.role;
@@ -194,17 +234,14 @@ export function cockpit(f,fleet,rescue,s,cam,ctl,go,resize,run){
    text='WL-01 · '+(f.inputs.delay+8)+' ms · '+tr('臂','Arm')+' '+Math.round((.64+1.36*Math.sin(m.arm))*100)/100+' m · '+tr('斗','Tilt')+' '+Math.round(m.tilt*57.3)+'° · '+Math.round(m.fill*100)+'% · '+(load()?'AXL '+Math.round(load().fill*100)+'%':tr('等候車輛','Waiting'))+' · '+(m.bank?tr('可鏟土','Scoop ready'):m.dock?tr('可倒料','Tip ready'):tr('對位中','Align'))
   }else{
    if(j?.human){
-    cam.position.copy(j.tech).add(V(0,1.21,0));cam.lookAt(j.site.clone().add(V(0,.63,0)))
+    cam.position.copy(j.tech).add(V(0,1.21,0));const focus=j.type==='tow'?V(-1.7,.47,0):j.route==='sensor'?V(-1,.93,0):V(0,.68,0);
+    const reach=j.walk*j.walk*(3-2*j.walk);
+    cam.lookAt(j.site.clone().add(V(focus.x*reach,.65+(focus.y-.65)*reach,0)))
    }else{
-    cam.position.copy(rescue.van.localToWorld(V(1.24,1.18,0)));cam.lookAt(rescue.van.localToWorld(V(5,.52,0)))
+    const reverse=j?.phase==='DEPART'?-1:1;
+    cam.position.copy(rescue.van.localToWorld(V(1.26*reverse,1.18,0)));cam.lookAt(rescue.van.localToWorld(V(5*reverse,.52,0)))
    }
-   text=(j?.human?'🔴 '+tr('人員禁行區','HUMAN SAFETY ZONE')+' · ':'')+(j?status(j.phase):tr('復歸完成','Restored'))+(j?.cones?' · '+tr('警戒中','Cones set'):'')
-  }
-  if(role==='tech'){
-   for(const b of buttons.children){
-    const k=b.dataset.key;
-    b.disabled=k==='cone'?j?.phase!=='SECURE':k==='leave'?j?.phase!=='CLEAR':k==='work'?j?.phase!=='ON FOOT'||j.walk<.94:j?.phase!=='ON FOOT'
-   }
+   text=technician(j)
   }
   cam.rotateY(pan);cam.rotateX(pitch);
   cam.updateMatrixWorld();

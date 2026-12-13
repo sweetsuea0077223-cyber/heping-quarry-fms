@@ -45,7 +45,7 @@ function buildRoads(scene){
    mesh(fixed,g,new T.MeshLambertMaterial({color:'#85796d',side:T.DoubleSide})).castShadow=false
   }
  }
- for(let [x,z,y] of [[-7,-18,4.2],[-4.5,-3,2],[-10,-3.6,1.9],[4,6.2,0],[-12,-6.36,4.2]]){
+ for(let [x,z,y] of [[-7,-18,4.2],[-4.5,-2.26,2],[-10,-3.6,1.9],[4,6.2,0],[-12,-6.36,4.2]]){
   mesh(fixed,new T.CylinderGeometry(2,2,.09,24), '#acaba1',x,y-.01,z)
  }
  for(let i=0;i<3;i++){
@@ -70,7 +70,7 @@ function buildRoads(scene){
  const fence=box(scene,glow('#ff4536'),0,2.49,3.6,.07,.09,1.8);
  // Workshop extension with inspection apron
  box(fixed,'#666969',-5.65,4.2,-18.7,7.3,.082,5.62);
- for(let x of [-9,-3])for(let z of [-20.9,-16.65])box(fixed,steel,x,5.6,z,.16,2.8,.16);
+ for(let x of [-9,-3])for(let z of [-19.88,-16.65])box(fixed,steel,x,5.6,z,.16,2.8,.16);
  box(fixed,teal,-6,7,-18.7,6.6,.16,4.88);
  sign(fixed,'SOUTH   /   RECOVERY',5,.5,-6,6.65,-16.23);
  flatten(fixed);
@@ -155,10 +155,10 @@ export function recovery(scene,fleet){
   const pace=['ON FOOT','BOARD'].includes(a)?.51*Math.sin(t*10):0;
   legs.forEach((o,i)=>o.rotation.x=i?pace:-pace);
   arms.forEach((o,i)=>o.rotation.x=['HITCH','REPAIR'].includes(a)?-1.32+.28*Math.sin(t*7):i?-pace:pace);
-  cones.forEach((o,i)=>{o.visible=j.cones;o.position.copy(j.site).add(V(i<2?-2.12:2.12,.07,i%2?-.81:.81));o.scale.setScalar(a==='ON FOOT'?smooth(.19*i,.19*i+.35,j.t):1)});
+  cones.forEach((o,i)=>{o.visible=j.cones;o.position.copy(j.site).add(V(i<2?-2.28:2.28,.07,i%2?-.81:.81));o.scale.setScalar(a==='ON FOOT'?smooth(.19*i,.19*i+.35,j.t):1)});
   if((j.type==='tow'&&['TOW','HITCH','CLEAR','BOARD','DEPART','SHOP'].includes(a))||(j.type==='mud'&&['REPAIR','CLEAR','BOARD','WINCH'].includes(a))){
-   const b=j.type==='mud'?vp.p.clone():tow.p.localToWorld(V(-1.46,.02,0)),end=target.position.clone();
-   const diff=b.sub(end);cord.visible=true;cord.position.copy(end).addScaledVector(diff,.5);cord.position.y+=.44;
+   const b=j.type==='mud'?vp.p.clone():tow.p.localToWorld(V(-1.46,.02,0)),end=target.localToWorld(V(1.29,.02,0));
+   const diff=b.sub(end);cord.visible=a!=='HITCH'||j.t>3.1;cord.position.copy(end).addScaledVector(diff,.5);cord.position.y+=.44;
    cord.scale.y=diff.length();cord.quaternion.setFromUnitVectors(V(0,1,0),diff.normalize())
   }
  }

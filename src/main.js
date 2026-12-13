@@ -55,7 +55,7 @@ for(let k of ['hide','panel'])$(k).onclick=()=>{document.body.classList.toggle(k
 });$('day').click();
 
 language();
-const pov=cockpit(f,fleet,rescue,s,cam,ctl,go,resize,()=>pause=false);
+const pov=cockpit(f,fleet,rescue,s,cam,ctl,go,resize,()=>{pause=false;script=-1});
 for(const b of document.querySelectorAll('[data-job]'))b.onclick=()=>{
  if(!incident(f,b.dataset.job))return;
  pause=false;go(15);if(isMob()){document.body.classList.add('fold');resize()}

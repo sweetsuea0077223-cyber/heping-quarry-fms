@@ -424,7 +424,7 @@ function buildNorth(scene,yard,ore){
   p.pose=(walk,work)=>limbs.forEach((l,i)=>l.rotation.x=i%2?(-work+(i===1?walk:-walk)):(i?-walk:walk));
   return p
  }
- const mechanic=worker(8,4.22,-19.13,orange),tech=worker(3,4.22,-19.3,green);
+ const mechanic=worker(8,4.22,-19.13,orange),tech=worker(4.95,4.22,-19.3,green);
  const van=grp(base,3.72,4.22,-18.36);
  box(van,pale,0,.46,0,2.38,.48,1);
  box(van,blue,-.51,.91,0,.92,.5,.95);
@@ -439,7 +439,7 @@ function buildNorth(scene,yard,ore){
    bar(w,dark,V(0,0,-.11),V(0,0,.11),.24);box(w,pale,0,0,0,.21,.056,.235)
   }
  }
- const route=new T.CatmullRomCurve3([V(3.72,4.22,-18.36),V(2.34,4.22,-18.36),V(.1,4.22,-20.65),V(-2,4.22,-21),V(-4,4.22,-21)]);
+ const route=new T.CatmullRomCurve3([V(3.72,4.22,-18.36),V(3.64,4.22,-19.74),V(2.79,4.22,-21.48),V(.1,4.22,-21.65),V(-2,4.22,-21),V(-4,4.22,-21)]);
  // Excavator cuts a new spur on the east shelf
  B(road,28,.005,-21,6,.05,21);
  B(road,28,.005,1,6,.05,24);
@@ -482,7 +482,7 @@ function buildNorth(scene,yard,ore){
   wheels.forEach(w=>w.rotation.z=k*39);flash.visible=k>0&&Math.sin(t*12)>0;
   tech.visible=k===0||['WALK','REPAIR','CHECK'].includes(phase);
   const walk=phase==='WALK'?smooth(0,2,r.t):phase==='CHECK'?1-smooth(0,3,r.t):1;
-  f.northTech=tech.position;tech.position.set(k?-3.26-walk*.74:3,4.22,k?-21.58-walk*.62:-19.3);tech.rotation.y=Math.PI;
+  f.northTech=tech.position;tech.position.set(k?-3.26-walk*.74:4.95,4.22,k?-21.58-walk*.62:-19.3);tech.rotation.y=Math.PI;
   tech.pose(walk<1?.5*Math.sin(t*9):0,phase==='REPAIR'?1.22+.28*Math.sin(t*7):.18);
   mechanic.pose(0,1.16+.3*Math.cos(t*6));lead.pose(0,1+.11*Math.sin(t*4));
   const u=t%10,turn=smooth(2.8,5,u)-smooth(6.7,9,u),lift=smooth(1.65,3.25,u)-smooth(7.25,9.6,u);

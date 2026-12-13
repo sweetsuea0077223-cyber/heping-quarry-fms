@@ -114,3 +114,13 @@ button:disabled{opacity:.62;cursor:default}
  #readout{font-size:11px;max-width:calc(100% - 128px);padding:8px}
  #actions{padding:6px;gap:3px}#actions button,#exitRole{font-size:11px}
 }
+
+#taskHint,#taskMeter{display:none}
+.technician #taskBox{position:absolute;left:50%;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom));width:min(510px,94vw);color:#edf9ff;background:#09202ff5;border:1px solid #80ecd766;border-radius:16px;padding:12px 15px;text-align:center}
+.technician #taskHint{display:block;font-size:15px;line-height:1.5}
+.technician #taskMeter{display:block;width:100%;height:5px;accent-color:#6de7bc;margin:9px 0}
+.technician #actions{position:static;width:100%;transform:none;background:none;border:none;padding:0}
+.technician #actions button:not([data-key=w],[data-key=a],[data-key=s],[data-key=d]){grid-column:1/-1;grid-row:1;background:#78edc7;color:#072934;font-size:16px;font-weight:700;min-height:46px}
+.technician #actions button[hidden]{display:none}
+.technician #actions button{min-height:38px;font-size:13px}
+@media(max-height:480px){.technician #taskBox{bottom:5px;padding:6px 9px}.technician #taskHint{font-size:12px}.technician #taskMeter{margin:4px 0}}
