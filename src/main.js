@@ -1,13 +1,13 @@
 import * as T from 'three';
 import {OrbitControls} from '../vendor/OrbitControls.js';
-import {Fleet} from './sim/fmsEngine.js';
+import {Fleet,smooth} from './sim/fmsEngine.js';
 import {world,V} from './world.js';
 import {vehicles} from './fleet.js';
 const $=id=>document.getElementById(id),f=new Fleet(),s=new T.Scene(),cam=new T.PerspectiveCamera(35,1,.08,240),r=new T.WebGLRenderer({alpha:true,antialias:true});
 r.setPixelRatio(Math.min(devicePixelRatio,1.5));r.shadowMap.enabled=true;r.shadowMap.type=T.BasicShadowMap;r.shadowMap.autoUpdate=false;let shadowT=-200;
 document.body.append(r.domElement);const ctl=new OrbitControls(cam,r.domElement);ctl.maxPolarAngle=1.48;ctl.maxDistance=160;ctl.minDistance=4;ctl.enableDamping=true;ctl.dampingFactor=.08;
 const sky=new T.HemisphereLight(0xfffaff,0x94846c,1.86),sun=new T.DirectionalLight(0xfff1db,2.26);
-sun.position.set(24,42,18);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-29,right:29,top:29,bottom:-29});sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.0006;s.add(sun,sky);
+sun.position.set(24,42,18);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-42,right:42,top:42,bottom:-42});sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.0006;s.add(sun,sky);
 const yard=world(s),fleet=await vehicles(s,yard);
 let view=0,speed=1,pause=false,script=-1,follow=V();
 const isMob=()=>innerWidth<=940;
@@ -30,8 +30,14 @@ function resize(){
 }
 if(isMob())document.body.classList.add('fold');
 window.onresize=resize;resize();
-const presets=[[[0,-.5,1.5],[19,43,58]],[[0,.6,0],[5,3.8,6]],[[-11.5,5,-7],[2,7,-11]],[[4,2,0],[.05,13,15]],[[14.76,.59,9.72],[.06,12,-8.6]],[[0,-.6,3],[0,74,.01]],[[-4,2.62,14.65],[-3.8,1.14,6.45]],[[12.25,1.1,14.5],[-5,3.2,8]],[[10.43,.6,14.53],[0,15.2,21]]];
-function go(i){view=i;let [p,d]=presets[i];ctl.target.set(...p);if(i===1){follow.copy(fleet.trucks[0].root.position);ctl.target.add(follow)}const pull=isMob()&&innerWidth<innerHeight?(i===0||i===5?1.34:i===8?1.56:1.28):1;cam.position.copy(ctl.target).add(V(...d).multiplyScalar(pull));ctl.update();[...$('views').children].forEach((b,j)=>b.classList.toggle('active',j===i))}
+const presets=[[[-8,-.5,1.5],[17,49,68]],[[0,.6,0],[5,3.8,6]],[[-27.52,5.15,-5.15],[2,9,-14]],[[4,2,0],[.05,13,15]],[[14.76,.59,9.72],[.06,12,-8.6]],[[-8,-.6,3],[0,89,.01]],[[-4,3.09,14.65],[-3.8,1.14,6.45]],[[12.25,1.04,14.53],[-3.5,1.49,5.5]],[[-8,.6,14.53],[0,23,65]]];
+function haulCenter(){
+ const a=f.haul;
+ return a.phase==='RETURN'?-32+49.4*smooth(3,0,a.timer):Math.max(-32,Math.min(17.4,a.x+1.72))
+}
+let haulFollow=0;
+$('paint').onchange=()=>{fleet.ops.paint($('paint').selectedIndex);go(7)};
+function go(i){view=i;let [p,d]=presets[i];ctl.target.set(...p);if(i===7)ctl.target.x=haulFollow=haulCenter();if(i===1){follow.copy(fleet.trucks[0].root.position);ctl.target.add(follow)}const pull=isMob()&&innerWidth<innerHeight?(i===0||i===5?1.46:i===8?1.71:1.28):1;cam.position.copy(ctl.target).add(V(...d).multiplyScalar(pull));ctl.update();[...$('views').children].forEach((b,j)=>b.classList.toggle('active',j===i))}
 '全景小世界 跟拍AXL 裝載站 窄道交會 破碎站 俯視 VR操作室 R560外運 聯外車道'.split(' ').forEach((n,i)=>{let b=document.createElement('button');b.onclick=()=>go(i);b.textContent=n;$('views').append(b)});go(0);
 for(let k of ['slip','dust','ghost','delay','loss'])$(k).oninput=()=>f.inject({[k]:$(k).type==='range'?+$(k).value:$(k).checked});
 $('reset').onclick=()=>{script=-1;f.clear()};$('demo').onclick=()=>{f.clear();pause=false;script=f.time;go(1);if(isMob()){document.body.classList.add('fold');resize()}};
@@ -56,8 +62,9 @@ function tick(now){
  if(!pause)f.step(dt*speed);
  if(script>=0){let t=f.time-script;if(t>16){f.clear();script=-1}else f.inject({slip:t>2,ghost:t>4,dust:t>7,delay:t>10?180:0,loss:t>10?5:0})}
  fleet.update(f);yard.update(f);
+ if(view===7){const dx=haulCenter()-haulFollow;cam.position.x+=dx;ctl.target.x+=dx;haulFollow+=dx}
  if(view===1){let a=fleet.trucks[0].root.position,d=a.clone().sub(follow);cam.position.add(d);ctl.target.add(d);follow.copy(a)}
- ctl.update();wheelDetail();if(view===6||cam.position.distanceTo(V(-4,2.6,15))<12)fleet.ops.feed(r,now/1000);if(now-shadowT>120){r.shadowMap.needsUpdate=true;shadowT=now}r.render(s,cam);
+ ctl.update();wheelDetail();if(view===6||cam.position.distanceTo(V(-4,3.09,15))<12)fleet.ops.feed(r,now/1000);if(now-shadowT>120){r.shadowMap.needsUpdate=true;shadowT=now}r.render(s,cam);
  const placed=[];for(let [o,b,h] of fleet.labels){let p=o.position.clone();p.y+=h;p.project(cam);let x=(1+p.x)*innerWidth/2,y=(1-p.y)*innerHeight/2;
   if((view===0||view===5)&&b.textContent.includes("WL-")||b.hidden||Math.abs(p.z)>1||view===6||x<40||x>innerWidth-40||y<34||y>innerHeight-6){b.style.display='none';continue}
   // 標籤防重疊：與已放置標籤太近就往上疊

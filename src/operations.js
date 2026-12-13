@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {V,grp,mesh,sign,glow,box,bar} from './world.js';
-import {smooth,clamp} from './sim/fmsEngine.js';
+import {washX,gateX,smooth,clamp} from './sim/fmsEngine.js';
 
 const iron='#344651',orange='#eca022',pale='#d6dad2',dark='#182632',amber=glow('#ffb540');
 const rock=new T.DodecahedronGeometry(1,0);
@@ -30,13 +30,13 @@ function pile(parent,x,y,z,r,h,seed){
 }
 function clouds(parent,n){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=64;let g=canvas.getContext('2d'),grad=g.createRadialGradient(32,32,0,32,32,32);
- grad.addColorStop(0,'rgba(255,255,255,.86)');grad.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=grad;g.fillRect(0,0,64,64);
+ grad.addColorStop(0,'rgba(255,255,255,.96)');grad.addColorStop(.42,'rgba(255,255,255,.48)');grad.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=grad;g.fillRect(0,0,64,64);
  const a=new T.BufferGeometry(),pts=new T.BufferAttribute(new Float32Array(3*n),3);a.setAttribute('position',pts);
- const m=new T.PointsMaterial({map:new T.CanvasTexture(canvas),color:'#ecd9b7',size:1.1,transparent:true,depthWrite:false,opacity:.32});
+ const m=new T.PointsMaterial({map:new T.CanvasTexture(canvas),color:'#efd1a1',size:1.1,transparent:true,depthWrite:false,opacity:.32});
  const c=new T.Points(a,m);c.frustumCulled=false;parent.add(c);
  return (t,pos,power=1,s=.72)=>{
   c.visible=power>.02;if(!c.visible)return;
-  c.position.copy(pos);m.opacity=.28*power;m.size=s;
+  c.position.copy(pos);m.opacity=.58*power;m.size=s;
   for(let i=0;i<n;i++){let a=frac(i*.381+t*.9);pts.setXYZ(i,(rand(i)-.4)*a*s,a*s*.54,(rand(i+45)-.5)*s)}
   pts.needsUpdate=true
  }
@@ -45,10 +45,12 @@ function link(scene){
  const g=new T.BufferGeometry(),a=new T.BufferAttribute(new Float32Array(3*41),3);g.setAttribute('position',a);
  let line=new T.Line(g,new T.LineDashedMaterial({color:'#ffbc36',dashSize:.52,gapSize:.22,transparent:true,opacity:.86}));line.frustumCulled=false;scene.add(line);
  const pkt=mesh(scene,rock,amber);pkt.scale.setScalar(.11);
- return (pos,t)=>{const start=V(-2,4.62,15);function at(u){const q=start.clone().lerp(pos,u);q.y+=6*Math.sin(u*Math.PI);return q}
+ return (pos,t)=>{const start=V(-2,5.09,15);function at(u){const q=start.clone().lerp(pos,u);q.y+=6*Math.sin(u*Math.PI);return q}
   for(let i=0;i<=40;i++)a.setXYZ(i,...at(i/40));a.needsUpdate=true;line.computeLineDistances();pkt.position.copy(at(frac(t*.62)))}
 }
 function loaders(scene,yard,source,pin,material){
+ const bank=pile(scene,yard.station.x-.52,4.18,yard.station.z+9.65,4.05,3.85,21);
+ bank.scale.x=1.37;
  return [-1,1].map((side,i)=>{
   let id='WL-0'+(i+1),rig=grp(scene),wl=source.clone();rig.add(wl);rig.scale.setScalar(4);
   const label=pin(id),arm=wl.getObjectByName('arm'),bucket=wl.getObjectByName('bucket');
@@ -63,34 +65,36 @@ function loaders(scene,yard,source,pin,material){
   let dust=clouds(scene,26),arc=link(scene),wheels=Array.from({length:4},(_,k)=>wl.getObjectByName('wheel'+k));
   const rods=[-1,1].map(j=>bar(wl,'#c4d1da',V(),V(0,1,0),.007));
   const soil=instance(bucket,rock,material,68);
-  const bank=pile(scene,yard.station.x-.52+side*4.82,4.18,yard.station.z+2.87,1.07,1.28,i*20+1);
-  const api={rig,cam,label,bucket,task:'READY',update(f,c){
-   let t=clamp((c?.work??0)-i*6.5,0,6.5),drive=smooth(.02,.95,t),reverse=smooth(1.34,2.76,t),advance=smooth(2.78,4.07,t),retreat=smooth(5.02,6.43,t);
-   const x=2.18+.70*drive-2.88*reverse+2.18*retreat;
-   const turn=smooth(1.65,2.82,t)-smooth(5.25,6.38,t);
-   let yaw=side<0?Math.PI:0;
-   rig.position.copy(yard.station).add(V(-.52+side*x,0,2.85-1.49*(advance-retreat)+.36*Math.sin(Math.PI*turn)));
-   rig.rotation.y=yaw+side*turn*Math.PI/2;
-   let lift=smooth(1.19,3.94,t)-smooth(5.42,6.48,t),bite=smooth(.6,1.31,t)-smooth(5.62,6.46,t);
-   let tilt=smooth(4.02,4.52,t)-smooth(4.87,5.32,t);
+  const api={wheels,rig,cam,label,bucket,task:'READY',update(f,c){
+   const t=c?.work||0,u=t-.55*i,v=t-6*i;
+   // Two mirrored quarter turns. Both dig at the same bank. Only one enters the truck bay.
+   const dig=smooth(0,1.85,u)-smooth(2.36,4.18,u);
+   const delivery=smooth(4.24,6.47,v)-smooth(7.68,9.95,v);
+   const radius=1.7,arcLength=radius*Math.PI/2,travel=(2.1+arcLength)*delivery;
+   const a=dig*Math.PI/2,b=Math.max(0,travel-2.1)/radius;
+   const x=3.8-radius*Math.sin(a)-Math.min(2.1,travel)-radius*Math.sin(b);
+   const z=3.1+radius*(Math.cos(b)-Math.cos(a));
+   rig.position.copy(yard.station).add(V(-.52+side*x,0,z));
+   rig.rotation.y=(side<0?0:-Math.PI)+side*(a-b);
+   const lift=.22*(smooth(2,3.2,u)-smooth(8.1,9.55,v))+.78*(smooth(4.36,6.35,v)-smooth(8.05,9.88,v));
+   const bite=smooth(1.64,2.45,u)-smooth(8.36,9.86,v);
+   const tilt=smooth(6.35,6.92,v)-smooth(7.4,7.92,v);
    arm.rotation.z=(-21+65*lift)*Math.PI/180;bucket.rotation.z=(23*bite-79*tilt)*Math.PI/180-arm.rotation.z;
-   let roll=.70*drive-3*reverse+1.49*advance-.32*retreat;
-   wheels.forEach(o=>o.rotation.z=-roll/.26);
+   wheels.forEach(o=>o.rotation.z=-(arcLength*dig+travel)/.26);
    rods.forEach((o,k)=>{let z=(k*2-1)*.041,a=V(.071,.082,z),b=V(.154,-.012,z).applyQuaternion(arm.quaternion).add(arm.position),u=b.clone().sub(a);o.position.copy(a).lerp(b,.5);o.scale.y=u.length();o.quaternion.setFromUnitVectors(V(0,1,0),u.normalize())});
-   let fill=smooth(.5,1.37,t)-smooth(4.23,5.01,t);
-   bank.scale.y=1-.19*fill;
+   let fill=smooth(1.56,2.32,u)-smooth(6.6,7.5,v);
    soil(Math.round(68*fill),(o,k)=>{o.position.set(.024+.018*(k%5),-.01+.021*Math.floor(k/45),-.092+.023*(Math.floor(k/5)%9));o.scale.setScalar(.014)});
-   api.task=f.emergency?'HOLD':t<=0||t>=6.5?'READY':t<1.36?'DIG':t<2.8?'REVERSE':t<4.19?'LIFT':t<5.02?'TIP':'CLEAR';
+   api.task=f.emergency?'HOLD':u<=0||v>=9.95?'READY':u<2.36?'DIG':u<4.18?'REVERSE':v<4.24?'WAIT':v<6.54?'LIFT':v<7.68?'TIP':'CLEAR';
    label.textContent=id+' · VR 遙控鏟土 · '+api.task;
    arc(rig.position.clone().add(V(0,1.38,0)),f.clock+i*.5);
-   dust(f.clock,bucket.localToWorld(V(.12,-.02,0)),t>.46&&t<1.44||api.task==='TIP'?1:.03,1.48)
+   dust(f.clock,bucket.localToWorld(V(.056,.04,0)),u>1.08&&u<3.28||api.task==='TIP'?1:.01,2.55)
   }};
   return api
  })
 }
 
 function teleop(scene,machines){
- const room=grp(scene,-4,1.85,14.45);
+ const room=grp(scene,-4,2.32,14.45);
  const consoleMat=glow('#65daca'),glass=new T.MeshPhongMaterial({color:'#82e4ee',transparent:true,opacity:.095,depthWrite:false});
  box(room,dark,0,.03,0,6,.1,2.35);box(room,iron,0,.85,-1.15,6,1.62,.1);
  box(room,glass,0,.85,1.19,6,1.62,.025);
@@ -134,7 +138,7 @@ export function operations(scene,yard,wl,tractor,pin,ore){
  const truck=grp(scene),cab=grp(truck);cab.add(tractor);cab.scale.setScalar(.44);
  const label=pin('R560-01');
  const wheels=Array.from({length:4},(_,i)=>tractor.getObjectByName('Wheel'+i));
- let axles=[];
+ let axles=[],panels=[],ribs=[],rails=[];
  for(let side of [-1,1]){
   let pair=wheels[side+2].clone();pair.position.x+=1.23;tractor.add(pair);wheels.push(pair);
   for(let x of [1.45,5.15,6.38]){
@@ -143,9 +147,9 @@ export function operations(scene,yard,wl,tractor,pin,ore){
    bar(hub,pale,V(0,0,-.055),V(0,0,.055),.234);
    for(let k=0;k<8;k++)box(hub,dark,.16*Math.cos(k*Math.PI/4),.16*Math.sin(k*Math.PI/4),side*.056,.054,.054,.035)
   }
-  box(cab,iron,5.47,1.64,side*1.19,4.77,1.28,.11);
-  for(let i=0;i<7;i++)box(cab,'#85929a',3.21+i*.74,1.65,side*1.28,.11,1.29,.12);
-  box(cab,orange,5.47,2.33,side*1.2,4.94,.105,.18);
+  panels.push(box(cab,iron,5.47,1.64,side*1.19,4.77,1.28,.11));
+  for(let i=0;i<7;i++)ribs.push(box(cab,iron,3.21+i*.74,1.65,side*1.26,.055,1.29,.065));
+  rails.push(box(cab,orange,5.47,2.33,side*1.2,4.94,.105,.18));
   sign(cab,'R 560',.82,.219,1.3,1.51,side*1.305).rotation.y=side>0?0:Math.PI;
   box(cab,glow('#fffad2'),.055,.81,side*.965,.023,.19,.4)
  }
@@ -155,26 +159,40 @@ export function operations(scene,yard,wl,tractor,pin,ore){
  for(let x of [3.15,7.81])box(cab,iron,x,1.72,0,.14,1.24,2.39);
  let gravel=instance(cab,rock,ore,252),stream=instance(scene,rock,ore,48);
  const deck=grp(scene,0,0,14.53),asphalt='#545962';
- box(deck,asphalt,10.42,.014,0,20.9,.1,2.54);
- for(let d of [-1,1])box(deck,pale,10.42,.07,d*1.065,20.87,.016,.045);
+ box(deck,asphalt,-8,.014,0,57.98,.1,2.54);
+ for(let d of [-1,1])box(deck,pale,-8,.07,d*1.065,57.98,.016,.045);
  // Westbound road: the truck only materializes inside the east portal.
- for(let x of [5,8.14,14.87,16.16]){
+ for(let x of [-31,-27,-23,-19,-14,-10,-5,-1.9,1.7,5.05,14.87,16.16]){
   box(deck,pale,x,.081,0,.7,.017,.072);
   for(let m of [-1,1])box(deck,pale,x-.21,.081,m*.1,.354,.017,.062).rotation.y=-m*.62
  }
+ for(let x=-32;x< -7.3;x+=2.2){
+  box(deck,iron,x,.23,1.19,.08,.43,.09);
+  box(deck,orange,x,.42,1.19,.11,.105,.12)
+ }
+ box(deck,iron,-19.7,.3,1.19,24.6,.13,.076);
  for(let k=0;k<19;k++)box(deck,k%2?orange:dark,4.46+k*.67,.132,1.194,.665,.16,.115);
- for(const [title,x] of [['OUT',6.53],['IN',15.53]]){
+ for(const [title,x] of [['OUT',3.3],['IN',15.53]]){
   sign(deck,title,1.19,.49,x,.097,.53).rotation.x=-Math.PI/2;
  }
  box(deck,orange,10.39,.078,0,.114,.02,1.96);
  sign(deck,'STOP',1.13,.44,9.63,.09,0).rotation.x=-Math.PI/2;
  const lamp=mesh(deck,rock,glow('#42ffa4'),10,1.81,-.98);lamp.scale.setScalar(.135);
  box(deck,iron,10,.88,-1,.08,1.7,.08);
- for(let x of [2.04,18.95]){
+ // OUT 01 is an open inspection gantry. Portals are at opposite map boundaries.
+ for(const d of [-1,1]){
+  box(deck,iron,gateX,1.23,d*1.19,.18,2.4,.17);
+  for(let k=0;k<5;k++)box(deck,k%2?dark:orange,gateX,.21+k*.16,d*1.19,.2,.16,.2);
+ }
+ box(deck,iron,gateX,2.43,0,.22,.24,2.61);
+ sign(deck,'OUT   /   01',2.5,.51,gateX,2.48,1.31,'#f6ffef','#116357');
+ box(deck,pale,gateX,.082,0,.095,.014,2.07);
+ const pass=mesh(deck,rock,glow('#40ff93'),gateX,2.09,1.24);pass.scale.setScalar(.107);
+ for(let x of [-34.95,18.95]){
   box(deck,dark,x+(x<10?-2:2),1,0,.035,2.08,2.55);
   box(deck,iron,x,2.14,0,4.12,.19,2.95);
   for(let s of [-1,1])box(deck,'#867d70',x,1,s*1.37,4.12,2.08,.21);
-  sign(deck,x<10?'OUT    /    01':'IN    /    02',2.57,.4,x,1.66,1.49);
+  sign(deck,x<10?'WEST    /    01':'IN    /    02',2.57,.4,x,1.66,1.49);
   for(let k=0;k<10;k++)box(deck,k%2?dark:orange,x-1.8+k*.4,2.07,1.485,.4,.2,.078)
  }
  for(let d of [-1,1])for(let k of [-1,1])box(deck,iron,12.86+d*1.05,1.42,k*1.02,.107,2.86,.107);
@@ -185,22 +203,139 @@ export function operations(scene,yard,wl,tractor,pin,ore){
  const stock=pile(deck,12.86,3.12,0,.92,.81,9);
  pile(scene,19.91,0,11.78,.81,.92,42);
  pile(scene,-8.37,.44,5.46,1,1.11,21);
- const tail=clouds(scene,15),outlet=clouds(scene,15),mill=clouds(scene,14),tracks=Array.from({length:4},()=>clouds(scene,10));
+ const outlet=clouds(scene,20),mill=clouds(scene,22),trail=wheelDust(scene),wash=washBay(deck);
+ const dustSources=machines.map(m=>m.wheels);
  const update=(f,trucks,load,dump)=>{
   const a=f.haul,t=f.clock;
   machines.forEach(m=>m.update(f,load));truck.position.set(a.x,.067,14.53);
-  lamp.material.color.set(a.phase==='OUTBOUND'?'#2aff98':'#ff4834');
-  truck.visible=a.phase!=='RETURN'&&a.x>0&&a.x<17.36;
-  label.hidden=!truck.visible||a.x<3.6||a.x>15.35;label.textContent='R560-01 · '+a.phase;
+  wash(a,t);
+  pass.material.color.set(!f.emergency&&['OUTBOUND','HIGHWAY'].includes(a.phase)?'#40ff93':'#ff4834');
+  lamp.material.color.set(!f.emergency&&a.phase==='TO WASH'?'#2aff98':'#ff4834');
+  truck.visible=a.phase!=='RETURN';
+  label.hidden=!truck.visible||a.x< -31.8||a.x>15.35;label.textContent='R560-01 · '+a.phase;
   for(let o of [...wheels,...axles])o.rotation.z=a.dist/.2244;
   let filling=a.phase==='LOADING';
   gravel(Math.round(252*a.fill),(o,k)=>{o.position.set(3.46+k%14*.31,1.28+.245*Math.floor(k/84)+.14*rand(k),-.91+(Math.floor(k/14)%6)*.36);o.scale.setScalar(.222)});
   stock.scale.y=.09+.91*Math.min(1,f.stock-(filling?a.fill:0));
   stream(filling?48:0,(o,k)=>{let u=frac(t*1.8+k*.14);o.position.set(12.86+(rand(k)-.5)*u,1.87-1.18*u*u,14.53+(rand(k+13)-.5)*.46);o.scale.setScalar(.072)});
-  tail(t,V(a.x+3.4,.24,14.53),truck.visible&&!label.hidden&&['INBOUND','OUTBOUND'].includes(a.phase)?.58:0);
   outlet(t,V(12.86,1.13,14.53),filling?.87:0);
   mill(t,V(yard.hx,1.12,yard.hz),dump?1:.2,1.47);
-  trucks.forEach(({root},i)=>tracks[i](t,root.localToWorld(V(-1.24,.13,0)),f.cars[i].speed*.14,1.22));
+  trail(t,[...trucks.map(o=>o.wheels),...dustSources]);
  };
- return {feed,machines,truck,update,labels:[...machines.map(m=>[m.rig,m.label,1.68]),[truck,label,1.8]]}
+ return {paint:coachwork(tractor,panels,ribs,rails),feed,machines,truck,update,labels:[...machines.map(m=>[m.rig,m.label,1.68]),[truck,label,1.8]]}
+}
+
+// Emit at measured wheel positions. Plumes remain in world space when the vehicle turns.
+function wheelDust(scene){
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=96;
+ const c=canvas.getContext('2d'),grad=c.createRadialGradient(48,48,0,48,48,48);
+ for(const [k,v] of [[0,1],[.36,.58],[.72,.15],[1,0]])grad.addColorStop(k,'rgba(255,255,255,'+v+')');
+ c.fillStyle=grad;c.fillRect(0,0,96,96);
+ const n=1800,g=new T.BufferGeometry(),xyz=new T.BufferAttribute(new Float32Array(n*3),3),rgba=new T.BufferAttribute(new Float32Array(n*4),4);
+ g.setAttribute('position',xyz);g.setAttribute('color',rgba);
+ const pts=new T.Points(g,new T.PointsMaterial({map:new T.CanvasTexture(canvas),size:2.22,vertexColors:true,transparent:true,depthWrite:false}));
+ scene.add(pts);pts.frustumCulled=false;
+ let idx=0,last=-1;const active=[],prev=new Map();
+ return (time,sets)=>{
+  if(time===last)return;
+  if(time<last||time-last>.6){active.length=0;prev.clear();rgba.array.fill(0)}
+  last=time;
+  for(const wheels of sets)for(const w of wheels){
+   const p=w.getWorldPosition(V()),q=prev.get(w);
+   if(q&&q.distanceTo(p)<.132)continue;
+   prev.set(w,p.clone());if(!q||q.distanceTo(p)>1.4)continue;
+   p.y+=.04;
+   p.z+=(rand(idx+1)-.5)*.28;
+   active[idx]={p,t:time,l:1.42+rand(idx+18)*.96};idx=(idx+1)%n;
+  }
+  active.forEach(({p,t,l},k)=>{
+   const u=(time-t)/l;if(u>=1){rgba.setW(k,0);return}
+   xyz.setXYZ(k,p.x+u*(rand(k)+.22),p.y+u*(.88+rand(k+7)*1.3),p.z+u*(rand(k+2)-.48)*1.42);
+   rgba.setXYZW(k,.98,.76,.48,.46*(1-u)**1.35)
+  });
+  xyz.needsUpdate=rgba.needsUpdate=true
+ }
+}
+
+function washBay(deck){
+ const center=washX+1.76;
+ box(deck,'#354957',center,.071,0,3.95,.014,1.9);
+ for(let i=0;i<30;i++)box(deck,'#82959e',center-1.89+i*.13,.082,0,.044,.01,1.83);
+ for(const side of [-1,1]){
+  box(deck,'#128493',center,.147,side*.92,3.96,.17,.11);
+  box(deck,orange,center,.24,side*.92,3.97,.028,.115);
+  for(const x of [1.45,5.15,6.38])box(deck,iron,washX+x*.44,.28,side*.89,.23,.26,.11)
+ }
+ sign(deck,'WHEEL WASH',2.39,.35,center,.36,1.29,'#eaffff','#006373');
+ const water=instance(deck,new T.OctahedronGeometry(.85),new T.MeshBasicMaterial({color:0xbcefff,transparent:true,opacity:.79,depthWrite:false}),480);
+ return (a,t)=>{
+  const on=a.phase==='WASHING'&&a.timer<3.55&&a.timer>.32;
+  water(on?480:0,(o,i)=>{
+   const d=i%2?1:-1,u=frac(t*2.65+rand(i+20)),x=[1.45,5.15,6.38][Math.floor(i/2)%3];
+   o.position.set(washX+.44*x+(rand(i)-.5)*.56*u,.3+u*(1.22+rand(i+3)*.5)-1.56*u*u,d*(.84-.34*u));
+   o.rotation.set(-d*.4,0,0);o.scale.set(.011,.039,.011);
+  })
+ }
+}
+
+
+// Continuous airbrush across the cab and both dump-body sides. The original
+// glass, tyres, grille and lamps retain their baked vertex colours.
+function coachwork(tractor,panels,ribs,rails){
+ const canvas=document.createElement('canvas');canvas.width=2048;canvas.height=1024;
+ const ctx=canvas.getContext('2d'),map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+ const shell=tractor.getObjectByName('Cab');
+ const trim=new T.MeshStandardMaterial({metalness:.26,roughness:.43});
+ const rail=trim.clone();
+ ribs.forEach(o=>o.material=trim);rails.forEach(o=>o.material=rail);
+ for(const obj of [shell,...panels]){
+  const g=obj.geometry=obj.geometry.clone(),a=g.attributes.position,colors=g.attributes.color;
+  const uv=new T.BufferAttribute(new Float32Array(a.count*2),2);
+  for(let i=0;i<a.count;i++){
+   if(colors&&Math.abs(colors.getX(i)-.235)>.003){uv.setXY(i,.987,.986);continue}
+   if(colors)colors.setXYZ(i,1,1,1);
+   const x=obj===shell?a.getX(i):a.getX(i)*obj.scale.x+obj.position.x;
+   const y=obj===shell?a.getY(i):a.getY(i)*obj.scale.y+obj.position.y;
+   uv.setXY(i,(x+.1)/8.4,y/4);
+  }
+  g.setAttribute('uv',uv);obj.material=new T.MeshStandardMaterial({map,vertexColors:!!colors,metalness:.13,roughness:.37,side:T.DoubleSide})
+ }
+ const colors=[
+  ['#11274c','#f0b64c','#ffedbe','#325479'],
+  ['#ab1324','#fff5e3','#f29926','#471528'],
+  ['#074494','#ffce28','#fff3b6','#112758'],
+  ['#026456','#c0f3e9','#ffffff','#12323e'],
+  ['#808da2','#e29823','#9aa4b2','#374555']
+ ];
+ function draw(which){
+  const [base,accent,light,shadow]=colors[which];
+  trim.color.set(which===4?light:base);rail.color.set(accent);
+  ctx.setTransform(2,0,0,2,0,0);
+  ctx.fillStyle=base;ctx.fillRect(0,0,1024,512);
+  function stroke(d,col,w){ctx.strokeStyle=col;ctx.lineWidth=w;ctx.stroke(new Path2D(d))}
+  function shape(d,col){ctx.fillStyle=col;ctx.fill(new Path2D(d))}
+  if(which===0||which===3){
+   ctx.fillStyle=accent;ctx.beginPath();ctx.arc(766,268,43,0,Math.PI*2);ctx.fill();
+   const ridge='M360 341 L480 260 535 289 651 222 743 299 817 265 900 316 1000 246';
+   shape(ridge+' L1000 400 360 400Z',shadow);
+   stroke(ridge,accent,5);
+   shape('M595 257 L651 222 701 264 654 241 632 258 636 244Z M450 284 L480 260 518 285 479 273Z',light);
+   for(const [dy,w,col] of [[0,30,shadow],[-8,10,accent],[15,4,light]]){
+    ctx.save();ctx.translate(0,dy);stroke('M0 341 C139 351 213 329 300 228 C460 454 735 360 1024 314',col,w);ctx.restore()
+   }
+   stroke('M0 130 H237 L318 212',accent,6);
+  }else if(which===1){
+   for(const [dy,col,w] of [[0,shadow,63],[-22,accent,10],[14,light,16],[36,accent,4]]){
+    ctx.save();ctx.translate(0,dy);stroke('M-20 350 C164 333 233 331 315 203 L386 340 Q560 195 712 286 T1080 208',col,w);ctx.restore()
+   }
+   stroke('M0 126 H270 L327 176',light,10)
+  }else if(which===2){
+   for(const [col,w] of [[shadow,62],[light,43],[accent,35]]){
+    stroke('M0 315 H1024 M124 425 L304 101 M536 399 L650 180',col,w)
+   }
+   stroke('M0 127 H270',accent,12)
+  }
+  ctx.fillStyle='white';ctx.fillRect(980,0,44,46);map.needsUpdate=true;
+ }
+ draw(0);return draw
 }

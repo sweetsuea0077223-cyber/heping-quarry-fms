@@ -52,7 +52,7 @@ export async function vehicles(scene,yard){
  const normal=scan('#19dd90',.55),scatter=scan('#ff4325',1),hits=particles(truck,52,glow('#ff532c'));
  function rod(o,a,b){let u=b.clone().sub(a);o.position.copy(a).lerp(b,.5);o.scale.y=u.length();o.quaternion.setFromUnitVectors(V(0,1,0),u.normalize())}
  function update(f){
-  let load=f.cars.find(c=>c.job==='LOADING'),dump=f.cars.find(c=>c.job==='DUMPING'),t=(load?.work||0)%6.5;
+  let load=f.cars.find(c=>c.job==='LOADING'),dump=f.cars.find(c=>c.job==='DUMPING'),t=(load?.work||0)-((load?.work||0)>=10?6:0);
   const level=f.emergency?'#ff3325':f.mode==='NORMAL'?'#12ff96':'#ffb618';
   let side=f.gap*.014*smooth(9,15,Math.abs(f.cars[0].s-dumpS)),noise=f.lambda<.5;
   trucks.forEach(({root,body,model,wheels,status,fill,bed,label,link,spark,ram},i)=>{
@@ -86,8 +86,8 @@ export async function vehicles(scene,yard){
   normal.attributes.position.needsUpdate=scatter.attributes.position.needsUpdate=true;
   hits(pts.length,(i,o)=>o.position.copy(pts[i]));
   ops.update(f,trucks,load,dump);
-  const bucket=ops.machines[(load?.work||0)>=6.5?1:0].bucket;
-  let unloading=dump&&dump.work>1.23&&dump.work<2.67,loading=load&&t>4.22&&t<5.04;
+  const bucket=ops.machines[(load?.work||0)>=10?1:0].bucket;
+  let unloading=dump&&dump.work>1.23&&dump.work<2.67,loading=load&&t>6.55&&t<7.51;
   let lip=bucket.localToWorld(V(.139,-.03,0)),rear=dump?trucks[dump.id].bed.localToWorld(V(-.052,.089,0)):V();
   fall((loading?32:0)+(unloading?32:0),(i,o)=>{let q=(f.clock*2.8+i*.371)%1,first=loading&&i<32,a=first?lip:rear,b=first?yard.station.clone().add(V(-.52,.52,0)):V(yard.hx,.55,yard.hz);o.position.copy(a).lerp(b,q*q);if(!first){o.position.x=a.x+(b.x-a.x)*q;o.position.y+=.74*Math.sin(q*Math.PI)}o.position.x+=.18*Math.sin(i);o.position.z+=.16*Math.cos(i*6.1);o.scale.setScalar(.066)})
  }

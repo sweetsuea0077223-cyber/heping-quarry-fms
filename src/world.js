@@ -23,13 +23,13 @@ export function world(scene){
  function pole(...a){return bar(fixed,...a)}
  function stone(x,y,z,w,h,d,col){let o=mesh(fixed,rock,col,x,y,z);o.rotation.set(R()*.35,R()*3,R()*.21);o.scale.set(w,h,d);return o}
  let chips=['#c6c2b5','#a49e8f','#777772','#dcd8ca','#8d8b81'];
- for(let [y,h,c] of [[-5.66,.68,'#263844'],[-4.78,1.08,'#604437'],[-3.94,.6,'#836252'],[-3.39,.54,'#545455'],[-2.73,.8,'#716d64'],[-2.14,.4,'#99928b'],[-1.03,1.91,'#b0a99c']])B(c,0,y,0,41.99,h,31.99);
+ for(let [y,h,c] of [[-5.66,.68,'#263844'],[-4.78,1.08,'#604437'],[-3.94,.6,'#836252'],[-3.39,.54,'#545455'],[-2.73,.8,'#716d64'],[-2.14,.4,'#99928b'],[-1.03,1.91,'#b0a99c']])B(c,-8,y,0,57.99,h,31.99);
  // Irregular bedrock courses on all exposed cut faces
  for(let s of [-1,1])for(let k=0;k<4;k++){
-  let w=k%2?32:42,z=-4.8+1.15*k;
+  let w=k%2?32:58,z=-4.8+1.15*k;
   for(let i=-w/2;i<w/2;){let l=Math.min(w/2-i,1+4*R()),h=.2+R()*.54;
-   B(['#694c3b','#5a5351','#90867e','#b0aca1'][k],i+l/2,z+R()*.54,s*16,l,h,.034).rotation.z=(R()-.5)*.13;
-   if(i>=-16&&i+l/2<16)B('#756960',21*s,z+R()*.45,i+l/2,.04,h*.52,l).rotation.x=R()*.18;i+=l
+   B(['#694c3b','#5a5351','#90867e','#b0aca1'][k],i+l/2-8,z+R()*.54,s*16,l,h,.034).rotation.z=(R()-.5)*.13;
+   if(i>=-16&&i+l/2<16)B('#756960',(s<0?-37:21),z+R()*.45,i+l/2,.04,h*.52,l).rotation.x=R()*.18;i+=l
   }
  }
  for(let i=0;i<85;i++){
@@ -37,25 +37,26 @@ export function world(scene){
   if((z<0&&x<-6)||Math.abs(x)>10)continue;
   for(let k=0;k<3;k++)stone(x,z<0?2.42:.51,z+R()*.55,.26+R()*.61,.36+R()*.37,.38,pick(chips))
  }
- B(iron,0,-3.1,16.12,25,1.55,.2);sign(base,'HEPING QUARRY FMS MICRO-WORLD    ·    NTUT i-CAR CONCEPT',24,1.06,0,-3.1,16.23,'#f5d697','#354350');
+ B(iron,-8,-3.1,16.12,25,1.55,.2);sign(base,'HEPING QUARRY FMS MICRO-WORLD    ·    NTUT i-CAR CONCEPT',24,1.06,-8,-3.1,16.23,'#f5d697','#354350');
  const road=Array.from({length:402},(_,i)=>center(L*i/401));
  function height(x,z){
   let best=1e6,Y=0;
   for(let v of road){let d=(x-v.x)**2+(z-v.z)**2;if(d<best){best=d;Y=v.y}}
-  let r=Math.sqrt(best),inBank=z<-13.5||x< -18.6&&z< -3;
+  let r=Math.sqrt(best),inBank=z<-13.5||x< -34&&z< -3;
   if(z<-5&&x< -4&&x> -18)Y=4.2;
-  if(x>4&&z>6||z>7&&x> -2)Y=0;
+  if(x< -19)Y=Y+(4.2-Y)*smooth(-19,-21,x)*smooth(9,5,z);
+  if(z>=13||x>4&&z>6||z>7&&x> -2)Y=0;
   return Math.max(-.08,Y-.091+(inBank?Math.floor(Math.max(0,r-3)*.86)*.82:0))
  }
  // Localised cut faces between switchbacks.
- let ground=new T.PlaneGeometry(42,32,168,128);ground.rotateX(-Math.PI/2);
+ let ground=new T.PlaneGeometry(58,32,232,128);ground.translate(-8,0,0);ground.rotateX(-Math.PI/2);
  let a=ground.attributes.position,colors=[];
  for(let i=0;i<a.count;i++){let x=a.getX(i),z=a.getZ(i),y=height(x,z);a.setY(i,y+.048*R());colors.push(...new T.Color(y>4.6?'#7d995d':'#bab6a7').multiplyScalar(.83+.2*R()).toArray())}
  ground.setAttribute('color',new T.Float32BufferAttribute(colors,3));ground.computeVertexNormals();mesh(base,ground,new T.MeshStandardMaterial({vertexColors:true,flatShading:true}));
- for(let x=-20.5;x<21;x+=1){let h=height(x,-16);B('#999589',x,h/2-.1,-15.84,1,h+.1,.32)}
- for(let x of [-20.9,20.9])for(let z=-15.75;z<16;z+=.5){let h=height(x,z);B('#a09b8e',x,h/2-.1,z,.2,h+.1,.5)}
+ for(let x=-36.5;x<21;x+=1){let h=height(x,-16);B('#999589',x,h/2-.1,-15.84,1,h+.1,.32)}
+ for(let x of [-36.9,20.9])for(let z=-15.75;z<16;z+=.5){let h=height(x,z);B('#a09b8e',x,h/2-.1,z,.2,h+.1,.5)}
  for(let i=0;i<150;i++){
-  let x=-20+40*R(),z=-15.5+1.8*R();if(i<50){x=-20+1.12*R();z=-14+11*R()}
+  let x=-36+56*R(),z=-15.5+1.8*R();if(i<50){x=-36+1.12*R();z=-14+11*R()}
   let y=height(x,z),r=.48+R()*.88;
   stone(x,y-.18,z,r,r*.68,r,pick(['#506f43','#6c8d4f','#3e6546']));
   for(let j=0;j<3;j++)stone(x+R()-.5,y+.2+R()*.9,z,.4+r*.27,.63+R()*.62,.58,pick(['#335b44','#427553','#87a44f','#669546']))
@@ -77,7 +78,7 @@ export function world(scene){
  }
  strip(0,L,6,'#948d80');for(let side of [-1,1])strip(0,L,.064,'#e4cc91',.015,side*2.88);
  for(let d=0;d<L-1;d+=2.2)if(Math.abs(d-mid)>9)strip(d,d+.96,.065,white,.018);
- for(let [x,y,z] of [[-13,4.2,-10],[12,0,10]])B('#948d80',x,y-.146,z,7.4,.29,6);
+ for(let [x,y,z] of [[-29,4.2,-10],[12,0,10]])B('#948d80',x,y-.146,z,7.4,.29,6);
  for(let d=6;d<L-4;d+=.46)for(let side of [-1,1]){
   if(d<12&&side>0||d>L-7)continue;const v=across(d,side*3.18);stone(v.x,v.y,v.z,.27+R()*.18,.23+R()*.25,.27,pick(chips));
   if(Math.floor(d*10)%23<5){B(iron,v.x,v.y+.44,v.z,.09,.9,.09);B(ochre,v.x,v.y+.81,v.z,.113,.22,.113)}
@@ -99,7 +100,7 @@ export function world(scene){
  }
 
  const station=point(loadS);
- B('#a8a08c',-11.5,4.09,-5.88,11.8,.21,3.59);
+ B('#a8a08c',-27.52,4.09,-3.85,13.9,.21,12.4);
  for(let side of [-1,1]){
   B(ochre,station.x,4.222,station.z+side*.93,3.9,.024,.05);
   B(white,station.x+side*1.94,4.222,station.z,.055,.024,1.9)
@@ -108,20 +109,21 @@ export function world(scene){
   for(let s of [-1,1])B(iron,x+s*w*.41,y+.52,z,.074,1.12,.074);
   sign(base,t,w,.63,x,y+1.07,z+.04)
  }
- board(-12,4.2,-12.72,'01    /    LOAD BAY',4);board(-5,4.2,-12.73,'STAGING',3);board(1,2,-2.71,'PASSING BAY',4);board(10,2,-3.15,'SLIP ZONE',3);
- // twin container control building and roof telemetry tower
- for(let j=0;j<2;j++){
-  if(j)continue;B(j?iron:'#254964',-4,1+j*1.63,14.45,6.1,1.64,2.38);
-  for(let k=0;k<23;k++)B('#526674',-6.95+k*.265,1+j*1.63,15.65,.055,1.55,.04);
-  B(dark,-4,1+j*1.63,15.7,5.62,.87,.06);
-  for(let k=0;k<8;k++)B(cyan,-6.39+k*.682,1+j*1.63,15.75,.57,.62,.045)
+ board(-28,4.2,-12.72,'01    /    LOAD BAY',4);board(-19,4.2,-12.73,'STAGING',3);board(1,2,-2.71,'PASSING BAY',4);board(10,2,-3.15,'SLIP ZONE',3);
+ // Clear-span dispatch bridge over the public haul road.
+ for(const x of [-6.9,-1.1])for(const z of [13.28,15.78]){
+  B(iron,x,1.14,z,.22,2.35,.2);
+  B(ochre,x,.42,z,.24,.68,.22);
+  for(let y of [.3,.54])B(dark,x,y,z,.25,.105,.23);
  }
- B(white,-4,3.53,14.45,6.28,.17,2.53);sign(base,'FMS   /   CONTROL',4,.56,-4,1.75,15.79);
+ B(iron,-4,2.21,14.53,6.28,.2,2.76);
+ for(const x of [-6,-4,-2])B(lamp,x,2.1,14.53,.66,.04,1.7);
+ B(white,-4,4,14.45,6.28,.17,2.53);sign(base,'FMS   /   CONTROL',3.65,.35,-4,2.21,15.93);
  const tower=V(-6,8.4,14);
- for(let i of [-1,1])for(let j of [-1,1])pole(white,V(-6+i*.51,3.56,14+j*.51),tower,.053);
+ for(let i of [-1,1])for(let j of [-1,1])pole(white,V(-6+i*.51,4.03,14+j*.51),tower,.053);
  for(let k=0;k<5;k++)pole(rust,V(-6-.43+k*.08,4+k*.73,14.34),V(-5.57-k*.08,4.73+k*.73,14.33),.043)
  B(glow('#ff7755'),-6,8.43,14,.19,.23,.19);
- for(let i=0;i<4;i++)B('#193858',-4.57+i*.74,3.96,14,.69,.07,1.48).rotation.x=.36;
+ for(let i=0;i<4;i++)B('#193858',-4.57+i*.74,4.43,14,.69,.07,1.48).rotation.x=.36;
  // Crusher
  const dump=point(dumpS),hx=hopperX,hz=dump.z;
  let funnel=mesh(base,new T.CylinderGeometry(1.22,.54,1.38,4,1,true),new T.MeshStandardMaterial({color:0xad5524,side:T.DoubleSide}),hx,.31,hz);funnel.rotation.y=.785;

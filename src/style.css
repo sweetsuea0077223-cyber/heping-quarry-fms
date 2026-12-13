@@ -78,3 +78,6 @@ nav button{margin:2px}
 
 @media(min-width:821px){nav button{font-size:12px;padding:6px 9px}section{padding:9px 15px}#units label{margin:6px 0}#stats{font-size:11px}}
 .tag{font-weight:600}.dt{color:#acd9e4}
+
+#paint{font:inherit;font-size:12px;border-radius:6px;padding:5px;background:#173843;color:#ffda87;border:1px solid #738281;cursor:pointer}
+@media(min-width:941px) and (max-width:1100px){nav button{padding:5px 6px}}

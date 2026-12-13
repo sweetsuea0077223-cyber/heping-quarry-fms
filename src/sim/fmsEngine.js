@@ -2,7 +2,7 @@ import {CatmullRomCurve3,Vector3} from 'three';
 export const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(x,b));
 export function smooth(a,b,x){let u=clamp((x-a)/(b-a));return u*u*(3-2*u)}
 const V=(x,y,z)=>new Vector3(x,y,z), vec=(...q)=>q.map(p=>V(...p));
-const spine=new CatmullRomCurve3(vec([-13,4.2,-10],[-10,4.2,-10],[-5,4.2,-10],[3,3.8,-10],[11,3.24,-10],[15,2.94,-9],[16.8,2.68,-6],[16.35,2.42,-2.6],[13.4,2.2,-.35],[9,2,0],[4,2,0],[0,2,0],[-6,2,0],[-11,1.86,0],[-15,1.53,1],[-16.7,1.22,4.45],[-15.7,.93,8.2],[-12,.6,10],[-6,.3,10],[0,0,10],[6,0,10],[12,0,10]));
+const spine=new CatmullRomCurve3(vec([-29,4.2,-10],[-21,4.2,-10],[-13,4.2,-10],[-10,4.2,-10],[-5,4.2,-10],[3,3.8,-10],[11,3.24,-10],[15,2.94,-9],[16.8,2.68,-6],[16.35,2.42,-2.6],[13.4,2.2,-.35],[9,2,0],[4,2,0],[0,2,0],[-6,2,0],[-11,1.86,0],[-15,1.53,1],[-16.7,1.22,4.45],[-15.7,.93,8.2],[-12,.6,10],[-6,.3,10],[0,0,10],[6,0,10],[12,0,10]));
 spine.arcLengthDivisions=1800;
 export const L=spine.getLength(), lane=1.48, turn=Math.PI*lane, half=L+turn, loop=2*half;
 export const center=d=>spine.getPointAt(clamp(d/L)), tangent=d=>spine.getTangentAt(clamp(d/L));
@@ -25,9 +25,11 @@ export function drivePose(c){
  const a=pose(c.s);a.p.x+=c.back||0;return a
 }
 const def=()=>({slip:false,dust:false,ghost:false,delay:0,loss:0});
+// Westbound haul route, position measured at the cab nose.
+export const washX=5.95, gateX=4.6, truckLength=3.51, westEnd=-36.65, eastStart=17.34;
 export class Fleet{
  constructor(){
-  this.shipped=0;this.stock=0;this.transit=[];this.haul={x:21,fill:0,phase:'INBOUND',dist:0};this.clock=0;
+  this.shipped=0;this.stock=0;this.transit=[];this.haul={x:eastStart,fill:0,phase:'INBOUND',dist:0};this.clock=0;
   this.time=0;this.logs=[];this.lock=-1;this.trips=0;this.inputs=def();this.mode='NORMAL';this.emergency=false;
   this.cars=[loadS,pass[1]-32,half-26,loop-22].map((s,id)=>({id,s,work:0,fill:id===0||s>half?0:1,job:id===0?'LOADING':'',state:'',speed:0,distance:0,rear:0,cycles:0,back:0}));
   this.note('裝載站授權 • AXL-01');this.step(0)
@@ -57,11 +59,21 @@ export class Fleet{
    if(this.stock>=1){road.phase='LOADING';this.note('R560-01 料倉放料')}
   }else if(road.phase==='LOADING'){
    road.fill=Math.min(1,road.fill+dt/4);
-   if(road.fill>=1){this.stock--;road.phase='OUTBOUND'}
-  }else if(road.phase==='OUTBOUND'){
-   road.v=Math.min(2.18,(road.v||0)+dt*1.45);road.x=Math.max(-1.8,road.x-dt*road.v);
-   if(road.x<=-1.8){this.shipped++;road.phase='RETURN';road.timer=3;this.note('R560-01 外運出站')}
-  }else if((road.timer-=dt)<=0){road.x=21;road.fill=0;road.phase='INBOUND';road.v=0}
+   if(road.fill>=1){this.stock--;road.phase='TO WASH';road.v=0}
+  }else if(road.phase==='TO WASH'){
+   road.v=Math.min(1.9,road.v+dt*1.45,Math.sqrt(3.4*(road.x-washX)));
+   road.x=Math.max(washX,road.x-dt*road.v);
+   if(road.x===washX){road.v=0;road.phase='WASHING';road.timer=3.8;this.note('R560-01 停車洗輪')}
+  }else if(road.phase==='WASHING'){
+   road.timer=Math.max(0,road.timer-dt);
+   if(!road.timer){road.phase='OUTBOUND';this.note('R560-01 洗輪完成，放行')}
+  }else if(road.phase==='OUTBOUND'||road.phase==='HIGHWAY'){
+   road.v=Math.min(2.18,(road.v||0)+dt*1.45);road.x=Math.max(westEnd,road.x-dt*road.v);
+   if(road.phase==='OUTBOUND'&&road.x+truckLength<gateX-.2){
+    this.shipped++;road.phase='HIGHWAY';this.note('R560-01 車尾通過 OUT 01')
+   }
+   if(road.x<=westEnd){road.phase='RETURN';road.timer=3}
+  }else if((road.timer-=dt)<=0){road.x=eastStart;road.fill=0;road.phase='INBOUND';road.v=0}
   if(road.x<=prev)road.dist+=prev-road.x;
   let degrade=mode==='DEGRADED';
   for(let c of this.cars){
@@ -77,8 +89,8 @@ export class Fleet{
    }
    if(c.job){
     c.state=c.job;c.speed=0;c.work+=dt;
-    const load=c.job==='LOADING',end=load?13:4;
-    c.fill=load?.5*(smooth(4.26,5.02,c.work)+smooth(10.76,11.52,c.work)):1-smooth(1.3,2.6,c.work);
+    const load=c.job==='LOADING',end=load?16:4;
+    c.fill=load?.5*(smooth(6.6,7.5,c.work)+smooth(12.6,13.5,c.work)):1-smooth(1.3,2.6,c.work);
     if(c.work>=end){
      if(!load){this.transit.push(this.clock+4.76);this.trips++;c.cycles++}
      this.note('AXL-0'+(id+1)+(load?' 滿載放行':' 卸料完成'));
