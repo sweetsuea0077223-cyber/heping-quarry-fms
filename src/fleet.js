@@ -95,7 +95,7 @@ export async function vehicles(scene,yard){
  function update(f){
   let load=f.cars.slice(0,4).find(c=>c.job==='LOADING'),dump=f.cars.slice(0,4).find(c=>c.job==='DUMPING'),t=(load?.work||0)-((load?.work||0)>=10?6:0);
   const level=f.emergency?'#ff3325':f.mode==='NORMAL'?'#12ff96':'#ffb618';
-  let side=f.gap*.014*smooth(9,15,Math.abs(f.cars[0].s-dumpS)),noise=f.lambda<.5;
+  let side=f.inc?.id===0&&f.inc.site?0:f.gap*.014*smooth(9,15,Math.abs(f.cars[0].s-dumpS)),noise=f.lambda<.5;
   trucks.forEach(({root,body,model,wheels,status,fill,bed,label,link,spark,ram},i)=>{
    let c=f.cars[i],{p,dir,lat}=drivePose(c);root.position.copy(p);root.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(dir,lat.clone().cross(dir),lat));
    body.position.z=i?0:side;
@@ -107,8 +107,8 @@ export async function vehicles(scene,yard){
    fill(Math.round(140*c.fill),(k,o)=>{o.position.set(.045+(k%10)*.027,.015+Math.floor(k/50)*.023+.006*Math.sin(k),-.056+.028*(Math.floor(k/10)%5));o.scale.setScalar(.018)});
    status.material.color.set(i?'#fffada':level);
    label.textContent='AXL-0'+(i+1)+' · '+(c.state==='HAUL_DOWN'?'HAUL':c.state.replaceAll('_',' '));label.className='tag '+(i?'dt':'real');
-   let end=p.clone().add(V(0,1,0)),broken=!i&&(f.inputs.delay>65||f.inputs.loss>1);
-   link.material.color.set(broken?(Math.sin(f.time*11)>0?'#ff411c':'#ffc52b'):'#50f2e3');link.material.transparent=true;link.material.opacity=broken?.99:.48;link.material.dashSize=broken?.52:2.4;link.material.gapSize=broken?.77:.1;
+   let end=p.clone().add(V(0,1,0)),take=f.inc?.id===i&&f.inc.type==='vr',broken=(!i&&(f.inputs.delay>65||f.inputs.loss>1))||(f.inc?.type==='sensor'&&f.inc.id===i&&!!f.inc.site);
+   link.material.color.set(broken?(Math.sin(f.time*11)>0?'#ff411c':'#ffc52b'):take?'#ffb436':'#50f2e3');link.material.transparent=true;link.material.opacity=broken||take?.99:.48;link.material.dashSize=broken?.52:2.4;link.material.gapSize=broken?.77:.1;
    write(link,Array.from({length:41},(_,j)=>yard.tower.clone().lerp(end,j/40).add(V(0,Math.sin(j*Math.PI/40)*3,0))));
    let v=((broken?Math.floor(f.time*4)/4:f.time)*.46+i*.23)%1;spark.position.copy(yard.tower).lerp(end,v).y+=Math.sin(Math.PI*v)*3
   });
@@ -118,7 +118,7 @@ export async function vehicles(scene,yard){
   skid.visible=f.slip>.5;skid.position.z=side;
   dust(noise?35:0,(i,o)=>{o.position.set(Math.cos(i*3.2+f.time*.47)*1.45,.41+.38*(i%4),side+Math.sin(5*i+f.time*.33)*.95);o.scale.setScalar(.49+.18*Math.sin(i+f.time))});
   let pts=[];normal.setDrawRange(0,0);scatter.setDrawRange(0,0);
-  for(let i=0;i<52;i++){
+  for(let i=0;i<(f.cars[0].off?0:52);i++){
    if(noise&&i%7===0)continue;
    let a=i*Math.PI/26+f.time*.42,bad=noise&&i%4===1,r=bad?.71+.33*Math.cos(i+f.time):2.36;
    const g=bad?scatter:normal,n=g.drawRange.count,x=.56+r*Math.cos(a),z=side+r*Math.sin(a);
@@ -131,7 +131,7 @@ export async function vehicles(scene,yard){
   for(let region=0;region<2;region++){
   const group=f.cars.slice(region*4,region*4+4),load=group.find(c=>c.job==='LOADING'),dump=group.find(c=>c.job==='DUMPING'),fall=falls[region],t=(load?.work||0)-((load?.work||0)>=10?6:0);
   const bucket=ops.machines[2*region+((load?.work||0)>=10?1:0)].bucket;
-  let unloading=dump&&dump.work>1.23&&dump.work<2.67,loading=load&&t>6.55&&t<7.51;
+  let unloading=dump&&dump.work>1.23&&dump.work<2.67,loading=!region&&f.manualLoader?f.manualLoader.pour>0:load&&t>6.55&&t<7.51;
   let lip=bucket.localToWorld(V(.139,-.03,0)),rear=dump?trucks[dump.id].bed.localToWorld(V(-.052,.089,0)):V();
   fall((loading?32:0)+(unloading?32:0),(i,o)=>{let q=(f.clock*2.8+i*.371)%1,first=loading&&i<32,a=first?lip:rear,b=first?(region?V(-27,4.2,-25.52):yard.station.clone()).add(V(-.52,.52,0)):V(yard.hx,region?4.75:.55,region?-28.48:yard.hz);o.position.copy(a).lerp(b,q*q);if(!first){o.position.x=a.x+(b.x-a.x)*q;o.position.y+=.74*Math.sin(q*Math.PI)}o.position.x+=.18*Math.sin(i);o.position.z+=.16*Math.cos(i*6.1);o.scale.setScalar(.066)})
  }

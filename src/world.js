@@ -12,7 +12,7 @@ export function sign(p,t,w,h,x,y,z,fg='#fff8df',bg='#173341'){
  const cvs=document.createElement('canvas');cvs.width=1024;cvs.height=Math.max(64,1024*h/w);
  const g=cvs.getContext('2d');g.fillStyle=bg;g.fillRect(0,0,cvs.width,cvs.height);g.fillStyle=fg;g.font='bold '+Math.floor(cvs.height*.63)+'px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText(t,512,cvs.height*.54,956);
  let map=new T.CanvasTexture(cvs);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
- let o=mesh(p,new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,side:T.DoubleSide}),x,y,z);o.castShadow=false;return o
+ let o=mesh(p,new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}),x,y,z);o.castShadow=false;const back=new T.Mesh(o.geometry,o.material);back.rotation.y=Math.PI;o.add(back);return o
 }
 export function world(scene){
  const base=grp(scene), fixed=grp(base), day=[],signals=[],belts=[],lights=[],tasks=[];
@@ -45,6 +45,13 @@ export function world(scene){
   let r=Math.sqrt(best),inBank=z<-13.5||x< -34&&z< -3;
   if(z<-5&&x< -4&&x> -18)Y=4.2;
   if(x< -19)Y=Y+(4.2-Y)*smooth(-19,-21,x)*smooth(9,5,z);
+  if(x>-17&&x<13&&z>-7&&z<7)Y=z< -3?2+(-3-z)*.55:z<=3.95?2:z<5.65?2*(5.65-z)/1.7:0;
+  if(x>-9&&x< -2&&z>1.9&&z<6)Y=Math.min(Y,Math.max(0,2*(5-z)/3));
+  if(x>-9&&x< -2&&z<=-7)Y=4.2;
+  if(x>=-14.5&&x<=-6.4&&z>=-4.97&&z< -2.1)Y=Math.min(Y,1.9);
+  if(x>=-6.5&&x<=6.4&&z>=-4.12&&z< -2.1)Y=Math.min(Y,2);
+  if(x>=-18.5&&x<=-10&&z>=-7.6&&z< -5.25)Y=4.2;
+  if(x>=-.5&&x<=8.5&&z>=5.1&&z<7.8)Y=0;
   if(z>=13||x>4&&z>6||z>7&&x> -2)Y=0;
   return Math.max(-.08,Y-.091+(inBank?Math.floor(Math.max(0,r-3)*.86)*.82:0))
  }
@@ -57,13 +64,13 @@ export function world(scene){
  for(let x of [-36.9,20.9])for(let z=-15.75;z<16;z+=.5){let h=height(x,z);B('#a09b8e',x,h/2-.1,z,.2,h+.1,.5)}
  for(let i=0;i<150;i++){
   let x=-36+56*R(),z=-15.5+1.8*R();if(i<50){x=-36+1.12*R();z=-14+11*R()}
-  if(z< -13&&x> -34)z=-13.9;let y=height(x,z),r=.48+R()*.88;
+  if(x> -10&&x< -2)continue;if(z< -13&&x> -34)z=-13.9;let y=height(x,z),r=.48+R()*.88;
   stone(x,y-.18,z,r,r*.68,r,pick(['#506f43','#6c8d4f','#3e6546']));
   for(let j=0;j<3;j++)stone(x+R()-.5,y+.2+R()*.9,z,.4+r*.27,.63+R()*.62,.58,pick(['#335b44','#427553','#87a44f','#669546']))
  }
  for(let [z,x0,x1] of [[-5.1,-16,11],[5.1,-10,15]]){
   for(let x=x0;x<x1;x+=.52){
-   if(z<0&&x<-5)continue;let h=height(x,z-1),low=height(x,z+1);
+   if(x>-16&&x<12)continue;if(z<0&&x<-5)continue;let h=height(x,z-1),low=height(x,z+1);
    for(let k=0;k<3;k++)stone(x,(h+low)/2+.5-k*.52,z+.26*k,.58+R()*.39,.65+.34*R(),.65,pick(chips));
    if(R()<.45)stone(x,h+.23,z-.5,.55,.39,.62,pick(['#557347','#94a351']))
   }
@@ -76,22 +83,33 @@ export function world(scene){
   }
   let g=new T.BufferGeometry;g.setAttribute('position',new T.Float32BufferAttribute(verts,3));g.setIndex(idx);g.computeVertexNormals();return mesh(base,g,c)
  }
- strip(0,L,6,'#a2886b');
+ // Dust, loose aggregate and intermittent wheel wear. No painted haul lanes.
+ const tex=document.createElement('canvas');tex.width=tex.height=512;
+ const ctx=tex.getContext('2d');ctx.fillStyle='#a98f74';ctx.fillRect(0,0,512,512);
+ for(let i=0;i<10500;i++){const v=(Math.sin(i*634.39)*.5+.5);ctx.fillStyle=i%2?'#d6bf9a55':'#73563b44';ctx.fillRect(512*Math.random(),512*Math.random(),.5+v*3,1+v)}
+ const dust=new T.CanvasTexture(tex);dust.wrapS=dust.wrapT=T.RepeatWrapping;dust.colorSpace=T.SRGBColorSpace;
+ const surface=strip(0,L,6,new T.MeshLambertMaterial({map:dust}));
+ const uv=[];for(let k=0;k<surface.geometry.attributes.position.count;k++)uv.push((k%2),Math.floor(k/2)/26);
+ surface.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+ for(const lane of [-1,1])for(const wheel of [-1,1]){
+  const rut=strip(0,L,.16,new T.MeshBasicMaterial({color:'#67492f',transparent:true,opacity:.17,depthWrite:false}),.009,lane*1.48+wheel*.34);
+  const a=rut.geometry.attributes.position;for(let k=0;k<a.count;k++)a.setZ(k,a.getZ(k)+.083*Math.sin(Math.floor(k/2)*.21))
+ }
  for(let [x,y,z] of [[-29,4.2,-10],[12,0,10]])B('#948d80',x,y-.146,z,7.4,.29,6);
  for(let d=6;d<L-4;d+=.46)for(let side of [-1,1]){
-  if(d<12&&side>0||d>L-7)continue;const v=across(d,side*3.18);stone(v.x,v.y,v.z,.27+R()*.18,.23+R()*.25,.27,pick(chips));
+  if(d<29||d>L-17||Math.abs(d-mid)<17)continue;const v=across(d,side*3.18);stone(v.x,v.y,v.z,.27+R()*.18,.23+R()*.25,.27,pick(chips));
   if(Math.floor(d*10)%23<5){B(iron,v.x,v.y+.44,v.z,.09,.9,.09);B(ochre,v.x,v.y+.81,v.z,.113,.22,.113)}
  }
  for(let d=8;d<L-3;d+=8){
-  let v=across(d,-3.02),q=across(d,-2.22);pole(iron,v,v.clone().add(V(0,2.94,0)),.058);pole(iron,v.clone().add(V(0,2.92,0)),q.clone().add(V(0,3.18,0)),.052);
+  if(d<29||d>L-17||Math.abs(d-mid)<17)continue;let v=across(d,-3.02),q=across(d,-2.22);pole(iron,v,v.clone().add(V(0,2.94,0)),.058);pole(iron,v.clone().add(V(0,2.92,0)),q.clone().add(V(0,3.18,0)),.052);
   B(lamp,q.x,q.y+3.12,q.z,.41,.115,.29);
   let cone=mesh(base,new T.ConeGeometry(1.52,3.08,14,1,true),new T.MeshBasicMaterial({transparent:true,opacity:.105,color:0xffce73,blending:T.AdditiveBlending,depthWrite:false}),q.x,q.y+1.56,q.z);cone.castShadow=false;lights.push(cone)
  }
  strip(mid-16,mid-9,5.45,new T.MeshStandardMaterial({color:0x928c75,roughness:.09}),.023);
  for(let i=0;i<8;i++){let v=across(mid-15+R()*5,R()*4-2);stone(v.x,v.y+.036,v.z,.65,.016,.45,'#727e7e').rotation.set(0,R(),0)}
  for(let side of [-1,1]){
-  for(let d=mid-3;d<mid+3;d+=.5){let v=across(d,side*1.67);B(Math.floor(d*2)%2?ochre:dark,v.x,2.21,v.z,.505,.42,.34)}
-  let x=side*6.9,z=side*2.75;B(iron,x,3,z,.1,2,.1);B(dark,x,3.98,z,.5,1,.42);
+  for(let d=mid-2;d<mid+2;d+=.5){let v=across(d,side*1.67);B(Math.floor(d*2)%2?ochre:dark,v.x,2.21,v.z,.505,.42,.34)}
+  let x=side*6.9,z=side*4.55;B(iron,x,3,z,.1,2,.1);B(dark,x,3.98,z,.5,1,.42);
   for(let n=0;n<2;n++)signals.push(mesh(base,rock,glow('#38ffa1'),x,4.17-n*.42,z+.213).scale.setScalar(.174)&&base.children.at(-1))
  }
  function pile(x,y,z,r){
@@ -105,7 +123,7 @@ export function world(scene){
   for(let s of [-1,1])B(iron,x+s*w*.41,y+.52,z,.074,1.12,.074);
   sign(base,t,w,.63,x,y+1.07,z+.04)
  }
- board(-28,4.2,-12.72,'01    /    LOAD BAY',4);board(-19,4.2,-12.73,'STAGING',3);board(1,2,-2.71,'PASSING BAY',4);board(10,2,-3.15,'SLIP ZONE',3);
+ board(-28,4.2,-12.72,'01    /    LOAD BAY',4);board(-19,4.2,-12.73,'STAGING',3);board(1,2,-4.01,'PASSING BAY',4);board(10,2,-3.8,'SLIP ZONE',3);
  // Clear-span dispatch bridge over the public haul road.
  for(const x of [-6.9,-1.1])for(const z of [13.28,15.78]){
   B(iron,x,1.14,z,.22,2.35,.2);

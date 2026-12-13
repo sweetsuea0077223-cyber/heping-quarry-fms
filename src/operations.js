@@ -65,7 +65,7 @@ function loaders(scene,yard,source,pin,material,startId=0){
   let dust=clouds(scene,26),arc=link(scene),wheels=Array.from({length:4},(_,k)=>wl.getObjectByName('wheel'+k));
   const rods=[-1,1].map(j=>bar(wl,'#c4d1da',V(),V(0,1,0),.007));
   const soil=instance(bucket,rock,material,68);
-  const api={wheels,rig,cam,label,bucket,task:'READY',update(f,c){
+  const api={wheels,rig,cam,label,arm,bucket,task:'READY',update(f,c){
    const t=c?.work||0,u=t-.55*i,v=t-6*i;
    // Two mirrored quarter turns. Both dig at the same bank. Only one enters the truck bay.
    const dig=smooth(0,1.85,u)-smooth(2.36,4.18,u);
@@ -81,13 +81,20 @@ function loaders(scene,yard,source,pin,material,startId=0){
    const tilt=smooth(6.35,6.92,v)-smooth(7.4,7.92,v);
    arm.rotation.z=(-21+65*lift)*Math.PI/180;bucket.rotation.z=(23*bite-79*tilt)*Math.PI/180-arm.rotation.z;
    wheels.forEach(o=>o.rotation.z=-(arcLength*dig+travel)/.26);
+   const manual=startId===0&&i===0&&f.manualLoader;
+   if(manual){
+    rig.position.set(manual.x,4.2,manual.z);rig.rotation.y=manual.yaw;
+    arm.rotation.z=manual.arm;bucket.rotation.z=manual.tilt-manual.arm;
+    wheels.forEach(o=>o.rotation.z=-manual.travel/.26)
+   }
    rods.forEach((o,k)=>{let z=(k*2-1)*.041,a=V(.071,.082,z),b=V(.154,-.012,z).applyQuaternion(arm.quaternion).add(arm.position),u=b.clone().sub(a);o.position.copy(a).lerp(b,.5);o.scale.y=u.length();o.quaternion.setFromUnitVectors(V(0,1,0),u.normalize())});
-   let fill=smooth(1.56,2.32,u)-smooth(6.6,7.5,v);
+   let fill=manual?manual.fill:smooth(1.56,2.32,u)-smooth(6.6,7.5,v);
    soil(Math.round(68*fill),(o,k)=>{o.position.set(.024+.018*(k%5),-.01+.021*Math.floor(k/45),-.092+.023*(Math.floor(k/5)%9));o.scale.setScalar(.014)});
    api.task=f.emergency?'HOLD':u<=0||v>=9.95?'READY':u<2.36?'DIG':u<4.18?'REVERSE':v<4.24?'WAIT':v<6.54?'LIFT':v<7.68?'TIP':'CLEAR';
-   label.textContent=id+' · VR 遙控鏟土 · '+api.task;
+   if(manual)api.task=manual.pour>0?'TIP':manual.dust>0?'DIG':'MANUAL';
+   label.textContent=id+(document.documentElement.lang==='en'?' · VR TELEOP · ':' · VR 遙控鏟土 · ')+api.task;
    arc(rig.position.clone().add(V(0,1.38,0)),f.clock+i*.5);
-   dust(f.clock,bucket.localToWorld(V(.056,.04,0)),u>1.08&&u<3.28||api.task==='TIP'?1:.01,2.55)
+   dust(f.clock,bucket.localToWorld(V(.056,.04,0)),(manual?manual.dust>0:u>1.08&&u<3.28)||api.task==='TIP'?(manual?.44:1):.01,manual?1.5:2.55)
   }};
   return api
  })
@@ -456,7 +463,7 @@ function buildNorth(scene,yard,ore){
  const mist=clouds(scene,22);
  // Continuous bridge control centre with four VR stations and a dispatcher.
  B(blue,-11.7,2.2,14.5,9.5,.21,2.85);B(pale,-11.7,4,14.5,9.5,.18,2.87);
- B(iron,-11.7,3.12,13.17,9.42,1.75,.1);
+ B(iron,-10,3.12,13.17,6.04,1.75,.1);
  for(let x of [-16.28,-13.18,-10])for(let z of [13.28,15.79])B(iron,x,2,z,.14,4,.14);
  sign(base,'FMS   /   DISPATCH',3.1,.36,-14.65,4.2,15.9);
  sign(base,'VR   /   03  +  04',3.92,.35,-10,4.2,15.9);
@@ -465,16 +472,17 @@ function buildNorth(scene,yard,ore){
  for(let x of [-15.8,-13.7])B(iron,x,2.63,14.28,.1,.68,.61);
  const cv=document.createElement('canvas');cv.width=640;cv.height=208;
  const g=cv.getContext('2d'),map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;
- mesh(base,new T.PlaneGeometry(2.75,.88),new T.MeshBasicMaterial({map}),-14.75,3.47,13.52);
+ mesh(base,new T.PlaneGeometry(2.75,.49),new T.MeshBasicMaterial({map}),-14.75,2.61,15.89);
  let last=-1;
  return f=>{
+  lead.visible=f.role!=="desk";
   const t=f.clock,r=f.service,phase=r?.phase;
   const k=phase==='DISPATCH'?smooth(0,6,r.t):phase==='RETURN'?1-smooth(0,6,r.t):['WALK','REPAIR','CHECK'].includes(phase)?1:0;
-  van.position.copy(route.getPointAt(k));const dir=route.getTangentAt(k);van.rotation.y=Math.atan2(dir.z,-dir.x);
+  f.northVan=van.position;van.position.copy(route.getPointAt(k));const dir=route.getTangentAt(k);van.rotation.y=Math.atan2(dir.z,-dir.x);
   wheels.forEach(w=>w.rotation.z=k*39);flash.visible=k>0&&Math.sin(t*12)>0;
   tech.visible=k===0||['WALK','REPAIR','CHECK'].includes(phase);
   const walk=phase==='WALK'?smooth(0,2,r.t):phase==='CHECK'?1-smooth(0,3,r.t):1;
-  tech.position.set(k?-3.26-walk*.74:3,4.22,k?-21.58-walk*.62:-19.3);tech.rotation.y=Math.PI;
+  f.northTech=tech.position;tech.position.set(k?-3.26-walk*.74:3,4.22,k?-21.58-walk*.62:-19.3);tech.rotation.y=Math.PI;
   tech.pose(walk<1?.5*Math.sin(t*9):0,phase==='REPAIR'?1.22+.28*Math.sin(t*7):.18);
   mechanic.pose(0,1.16+.3*Math.cos(t*6));lead.pose(0,1+.11*Math.sin(t*4));
   const u=t%10,turn=smooth(2.8,5,u)-smooth(6.7,9,u),lift=smooth(1.65,3.25,u)-smooth(7.25,9.6,u);

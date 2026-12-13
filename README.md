@@ -1,5 +1,30 @@
-# 花蓮和平礦場 FMS 互動小世界（Heping Quarry FMS Micro-World）
+# 花蓮和平礦場 FMS 互動小世界 · Heping Quarry v3.5.0
 
-- **專案性質**：國立臺北科技大學 車輛工程系碩士在職專班（吳逢庭）研究構想概念展示（CONCEPT SIM DEMO — PRE-EXPERIMENT）
-- **核心內容**：1 台實體縮尺 Scania AXL 8×4（AXL-01 [REAL]）＋ 3 台數位分身車隊（AXL-02/03/04 [SIM]）＋ 1 台 WL-01 輪式裝載機，於階梯式露天石灰石礦場中即時模擬裝載、螺旋坡道運輸、單線窄道交會停讓、一次破碎站舉斗卸料，以及 4 大論文痛點（泥漿打滑、粉塵 LiDAR 退化、EKF 樂觀落差幽靈車、無線延遲丟包）與定位信心安全膨脹包絡閉環調度。
-- **操作方式**：滑鼠左鍵旋轉、滾輪縮放、右鍵平移；底部可切換 6 種運鏡與白天／黃昏／夜間；右側可即時注入故障或按「▶ 一鍵演示完整劇本」。
+僅供學術研究與教育用途 · 試驗前概念展示（非商業用途）
+
+For Educational & Research Purposes Only · Concept Sim Demo (Pre-Experiment, Non-Commercial)
+
+**CONCEPT SIM DEMO (PRE-EXPERIMENT)**
+
+國立臺北科技大學 車輛工程系碩士在職專班（吳逢庭）研究構想概念展示。場景、道路、車速、載重、感測與連線數值均為示意。AXL-01 [REAL] 代表預定實車席位，本網站沒有接入實車。請勿據此進行現場調度或安全決策。
+
+[開啟礦場 / Launch](https://sweetsuea0077223-cyber.github.io/heping-quarry-fms/?v=3.5.0)
+
+## 操作
+
+- 拖曳環視、滾輪或雙指縮放。手機點「調度面板」，底部運鏡列可橫滑。繁中 / EN 會記住語言。
+- 南北兩線共 8 輛 AXL、4 台 VR 鏟土機，另有 AXL-09 保養席、4 台 R560、維修車、拖吊車及築路挖土機。R560 再進場會換塗裝。
+- 南線選動力全失、感測失聯、泥漿受困、VR 接管、慢車讓行或過熱送修。等待指定車抵達事發點，鏡頭會跟拍。北線可派修液壓及冷卻異常。一次受理一件出勤。
+- VR 鏟土可用 WASD、上下鍵與 Q/E，或按對準土堆、降臂、鏟入、對準車斗、舉臂、倒料。按住動作鍵，滿兩斗會自動放車。
+- 技師模式可接手南線人救。抵達後依序放錐、接近、檢修或掛架、淨空撤離。FMS 席能注入訊號異常、切換中繼、停讓、繞行或派車。拖曳可轉頭，Esc 或退出按鈕交還自動操作。
+- 產能維持率以近 120 秒內兩線實際模擬卸料趟次折算每分鐘，相對於示例目標 4.8 趟／分。起始未滿 60 秒不顯示，比率可超過 100%。均速取 8 台 AXL 的模擬速度絕對值平均，含停車，不計拖行速度。
+
+## Controls
+
+Drag to look around, scroll or pinch to zoom. Open Dispatch on phones. Select a recovery scenario or enter a role. Use WASD, arrows and Q/E for the loader, or hold the touch controls. Place cones, approach, repair or rig, then withdraw as the technician. Use the dispatcher screens for relay, hold, bypass and assistance. Press Esc or Exit POV to resume automation.
+
+All data are synthetic. The REAL label reserves a future physical vehicle slot. No live equipment is connected. The rolling throughput target is an illustrative 4.8 unloads per minute. This simulation does not establish operational safety.
+
+## 啟動與驗收
+
+公開網站需支援 WebGL 2。原始工作目錄可使用啟動批次檔或開啟獨立離線 HTML。主頁請經 HTTP 載入。Windows 驗收工具使用 Chrome、Playwright Core 與 ANGLE D3D11。
