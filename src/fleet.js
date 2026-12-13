@@ -17,7 +17,46 @@ function particles(parent,n,material=ore){
 function pin(txt){let b=document.createElement('span');b.className='tag';b.textContent=txt;document.querySelector('#labels').append(b);return b}
 export async function vehicles(scene,yard){
  let loader=new GLTFLoader();
- let [ax,wl,tractor]=await Promise.all(['scania_axl','wl01_loader','scania_r560'].map(async n=>(await loader.loadAsync('./assets/models/'+n+'.glb')).scene));
+ const names=['scania_axl','wl01_loader','scania_r560'];
+ const totals=[2917088,5282392,2131348],received=[0,0,0];
+ let done=0;
+ const report=(msg='下載車輛模型')=>{
+  const pct=received.reduce((a,v)=>a+v,0)/3;
+  window.bootProgress(msg,5+90*pct,'模型 '+done+' / 3　·　'+Math.round(100*pct)+'%');
+ };
+ async function load(n,i){
+  for(let attempt=0;attempt<3;attempt++){
+   const compressed=attempt<2&&typeof DecompressionStream!=='undefined';
+   const path='./assets/models/'+n+'.glb'+(compressed?'.gz':'');
+   const abort=new AbortController();
+   let timer;
+   const reset=()=>{clearTimeout(timer);timer=setTimeout(()=>abort.abort(),14000)};
+   try{
+    reset();
+    const res=await fetch(path+(attempt?'?retry='+Date.now():''),{signal:abort.signal});
+    if(!res.ok)throw Error('HTTP '+res.status);
+    const size=Number(res.headers.get('content-length'))||totals[i];
+    const reader=res.body.getReader(),parts=[];let bytes=0;
+    for(;;){
+     const {done:end,value}=await reader.read();if(end)break;
+     reset();parts.push(value);bytes+=value.length;received[i]=Math.min(.99,bytes/size);report()
+    }
+    clearTimeout(timer);
+    let data=await new Blob(parts).arrayBuffer();
+    if(new Uint8Array(data)[0]===31)data=await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    if(data.byteLength!==totals[i])throw Error('檔案不完整');
+    const model=await loader.parseAsync(data,'');
+    done++;received[i]=1;report();return model.scene;
+   }catch(e){
+    if(attempt===2)throw Error(n+' 無法載入，'+e.message);
+    received[i]=0;report('重新下載 '+n);
+   }finally{clearTimeout(timer)}
+  }
+ }
+ report();
+ let [ax,wl,tractor]=await Promise.all(names.map(load));
+ window.bootProgress('正在建立場景與光影',97,'車輛模型已就緒');
+
  let original=new T.MeshStandardMaterial({vertexColors:true,metalness:.19,roughness:.49,side:T.DoubleSide});
  for(let a of [ax,wl,tractor])a.traverse(o=>{if(o.isMesh){o.material=original;o.castShadow=true;o.receiveShadow=true}});
  const ops=operations(scene,yard,wl,tractor,pin,ore);

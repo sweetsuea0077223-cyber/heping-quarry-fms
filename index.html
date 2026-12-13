@@ -1,17 +1,62 @@
-<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>和平礦場 • FMS</title><link rel="icon" href="data:,"><link rel="stylesheet" href="src/style.css?v=3.3.0">
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>和平礦場 • FMS</title><link rel="icon" href="data:,"><link rel="stylesheet" href="src/style.css?v=3.3.1">
 <script type="importmap">{
   "imports": {
     "three": "./vendor/three.module.js",
-    "./src/fleet.js": "./src/fleet.js?v=3.3.0",
-    "./src/world.js": "./src/world.js?v=3.3.0",
-    "./src/operations.js": "./src/operations.js?v=3.3.0",
-    "./src/sim/fmsEngine.js": "./src/sim/fmsEngine.js?v=3.3.0"
+    "./src/fleet.js": "./src/fleet.js?v=3.3.1",
+    "./src/world.js": "./src/world.js?v=3.3.1",
+    "./src/operations.js": "./src/operations.js?v=3.3.1",
+    "./src/sim/fmsEngine.js": "./src/sim/fmsEngine.js?v=3.3.1"
   }
 }</script>
-<body><div id="labels"></div><header><small>NTUT　/　i-CAR　　•　　HEPING QUARRY · v3.3.0</small><h1>花蓮和平礦場 FMS 互動小世界</h1><div>Scania AXL 實虛混合車隊 · CONCEPT SIM DEMO (PRE-EXPERIMENT)</div><b id="stats">正在載入礦場…</b></header>
+<link rel="modulepreload" href="./vendor/three.core.js">
+<link rel="modulepreload" href="./vendor/three.module.js">
+<link rel="modulepreload" href="./vendor/utils/BufferGeometryUtils.js">
+<link rel="modulepreload" href="./vendor/GLTFLoader.js">
+<link rel="modulepreload" href="./vendor/OrbitControls.js">
+<link rel="preload" as="fetch" crossorigin href="./assets/models/scania_axl.glb.gz">
+<link rel="preload" as="fetch" crossorigin href="./assets/models/scania_r560.glb.gz">
+<link rel="preload" as="fetch" crossorigin href="./assets/models/wl01_loader.glb.gz">
+<body><div id="labels"></div><header><small>NTUT　/　i-CAR　　•　　HEPING QUARRY · v3.3.1</small><h1>花蓮和平礦場 FMS 互動小世界</h1><div>Scania AXL 實虛混合車隊 · CONCEPT SIM DEMO (PRE-EXPERIMENT)</div><b id="stats">正在載入礦場…</b></header>
 <aside><section><small>01　/　調度與故障注入</small><button id="demo">▶　一鍵演示完整劇本</button>
 <label>泥漿打滑　Wheel Slip<input id="slip" type="checkbox"></label><label>粉塵退化　LiDAR<input id="dust" type="checkbox"></label><label>EKF 樂觀落差　Δgap<input id="ghost" type="checkbox"></label>
 <label>無線延遲　tc netem<b id="ms"></b></label><input type="range" id="delay" min="0" max="300" value="0"><label>封包遺失率<b id="pct"></b></label><input type="range" id="loss" min="0" max="15" value="0">
 <button id="reset">清除故障・核准復歸</button></section><section><small>02　/　車隊遙測</small><label id="health"></label><div class="track"><div id="meter"></div></div><div id="metrics"></div><div id="units"></div></section><section><small>03　/　事件紀錄</small><div id="log"></div></section></aside>
 <div id="alarm" hidden>CRITICAL: AXL-01 SAFE STOP — OPERATOR INTERVENTION</div>
-<nav><div id="views"></div><div id="buttons"><select aria-label="R560 車身彩繪" id="paint"><option>R560・金峰藏藍</option><option>R560・赤焰銀翼</option><option>R560・瑞典藍黃</option><option>R560・翡翠山嵐</option><option>R560・石墨灰</option></select><button id="day">白天</button><button id="sunset">黃昏</button><button id="night">夜間</button>　<button id="pause">暫停</button><button id="speed">1×</button><button id="tags">標籤</button><button id="panel">收合側欄</button></div></nav><button id="hide">隱藏介面</button><script type="module" src="src/main.js?v=3.3.0"></script></body></html>
+<nav><div id="views"></div><div id="buttons"><select aria-label="R560 車身彩繪" id="paint"><option>R560・金峰藏藍</option><option>R560・赤焰銀翼</option><option>R560・瑞典藍黃</option><option>R560・翡翠山嵐</option><option>R560・石墨灰</option></select><button id="day">白天</button><button id="sunset">黃昏</button><button id="night">夜間</button>　<button id="pause">暫停</button><button id="speed">1×</button><button id="tags">標籤</button><button id="panel">收合側欄</button></div></nav><button id="hide">隱藏介面</button><div id="boot" role="status">
+<strong>和平礦場 · 3D 場景載入中</strong>
+<div id="phase">正在啟動繪圖引擎</div>
+<progress id="loaded" max="100"></progress>
+<div id="detail">首次開啟會下載車輛模型</div>
+<button id="retry" hidden>重新載入</button>
+</div>
+<script>
+(()=>{
+ const box=document.querySelector('#boot'), phase=document.querySelector('#phase'), detail=document.querySelector('#detail'), bar=document.querySelector('#loaded'), retry=document.querySelector('#retry');
+ let finished=false,timeout;
+ const fail=message=>{
+  if(finished)return;
+  if(!message.includes('逾時')){finished=true;clearTimeout(timeout)}
+  box.querySelector('strong').textContent='礦場尚未啟動';
+  phase.textContent=message;detail.textContent='請確認網路或瀏覽器設定後重試。';
+  bar.hidden=true;retry.hidden=false;
+ };
+ retry.onclick=()=>{const u=new URL(location.href);u.searchParams.set('retry',Date.now());location.replace(u)};
+ window.bootProgress=(txt,n,more)=>{
+  if(finished)return;
+  clearTimeout(timeout);timeout=setTimeout(()=>fail('載入逾時，請檢查網路連線。'),35000);
+  phase.textContent=txt;bar.hidden=false;retry.hidden=true;
+  box.querySelector('strong').textContent='和平礦場 · 3D 場景載入中';
+  if(n!=null)bar.value=n;if(more)detail.textContent=more;
+ };
+ window.bootReady=()=>{finished=true;clearTimeout(timeout);box.remove()};
+ window.bootError=fail;
+ window.bootProgress('正在載入 3D 引擎');
+ addEventListener('error',e=>{if(e.message)fail(e.message)});
+ addEventListener('unhandledrejection',e=>fail(e.reason?.message||'載入中斷'));
+})();
+</script>
+<script type="module">
+try{await import('./src/main.js?v=3.3.1')}
+catch(e){console.error(e);window.bootError(/webgl/i.test(e.message)?'無法啟動 WebGL 2，請確認瀏覽器圖形加速可用。':e.message)}
+</script>
+</body></html>

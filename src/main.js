@@ -4,10 +4,11 @@ import {Fleet,smooth} from './sim/fmsEngine.js';
 import {world,V} from './world.js';
 import {vehicles} from './fleet.js';
 const $=id=>document.getElementById(id),f=new Fleet(),s=new T.Scene(),cam=new T.PerspectiveCamera(35,1,.08,240),r=new T.WebGLRenderer({alpha:true,antialias:true});
-r.setPixelRatio(Math.min(devicePixelRatio,1.5));r.shadowMap.enabled=true;r.shadowMap.type=T.BasicShadowMap;r.shadowMap.autoUpdate=false;let shadowT=-200;
+r.setPixelRatio(Math.min(devicePixelRatio,1.25));r.shadowMap.enabled=true;r.shadowMap.type=T.BasicShadowMap;r.shadowMap.autoUpdate=false;let shadowT=-200;
 document.body.append(r.domElement);const ctl=new OrbitControls(cam,r.domElement);ctl.maxPolarAngle=1.48;ctl.maxDistance=160;ctl.minDistance=4;ctl.enableDamping=true;ctl.dampingFactor=.08;
 const sky=new T.HemisphereLight(0xfffaff,0x94846c,1.86),sun=new T.DirectionalLight(0xfff1db,2.26);
 sun.position.set(24,42,18);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-42,right:42,top:42,bottom:-42});sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.0006;s.add(sun,sky);
+window.bootProgress("正在建立地形",4);
 const yard=world(s),fleet=await vehicles(s,yard);
 let view=0,speed=1,pause=false,script=-1,follow=V();
 const isMob=()=>innerWidth<=940;
@@ -64,7 +65,7 @@ function tick(now){
  fleet.update(f);yard.update(f);
  if(view===7){const dx=haulCenter()-haulFollow;cam.position.x+=dx;ctl.target.x+=dx;haulFollow+=dx}
  if(view===1){let a=fleet.trucks[0].root.position,d=a.clone().sub(follow);cam.position.add(d);ctl.target.add(d);follow.copy(a)}
- ctl.update();wheelDetail();if(view===6||cam.position.distanceTo(V(-4,3.09,15))<12)fleet.ops.feed(r,now/1000);if(now-shadowT>120){r.shadowMap.needsUpdate=true;shadowT=now}r.render(s,cam);
+ ctl.update();wheelDetail();if(view===6||cam.position.distanceTo(V(-4,3.09,15))<12)fleet.ops.feed(r,now/1000);if(now-shadowT>120){r.shadowMap.needsUpdate=true;shadowT=now}r.render(s,cam);if(window.bootReady){window.bootReady();window.bootReady=null}
  const placed=[];for(let [o,b,h] of fleet.labels){let p=o.position.clone();p.y+=h;p.project(cam);let x=(1+p.x)*innerWidth/2,y=(1-p.y)*innerHeight/2;
   if((view===0||view===5)&&b.textContent.includes("WL-")||b.hidden||Math.abs(p.z)>1||view===6||x<40||x>innerWidth-40||y<34||y>innerHeight-6){b.style.display='none';continue}
   // 標籤防重疊：與已放置標籤太近就往上疊
