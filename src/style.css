@@ -128,3 +128,11 @@ button:disabled{opacity:.62;cursor:default}
 #author strong{color:#fff}#author a{color:#83ebd2;pointer-events:auto;text-decoration:none}
 #author a:is(:hover,:focus-visible){text-decoration:underline}
 @media(max-width:940px){#author{font-size:11px;column-gap:7px;margin:3px 0 4px}}
+
+#crewOptions{display:none}
+.technician #crewOptions{display:flex;justify-content:center;gap:10px;pointer-events:auto}
+#crewOptions button{color:#9fe8e4;font-size:13px;min-height:38px;touch-action:manipulation}
+#crewOptions button[hidden]{display:none}
+#actions:has(button:not([hidden]))+#crewOptions:has(button:not([hidden])){margin-top:8px}
+#crewOptions #crewSound{font-size:12px;color:#b6cbd4;background:none}
+@media(max-width:480px){#crewOptions button{font-size:11px;padding:4px 6px}.technician #crewOptions{gap:5px}}

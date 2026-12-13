@@ -133,6 +133,9 @@ export function recovery(scene,fleet){
  box(hood,gold,.19,0,0,.47,.057,.82);
  for(const d of [-1,1])for(const e of [-1,1])box(hazard,light,1.31*d,.84,.42*e,.11,.14,.1);
  const cord=bar(scene,gold,V(),V(0,1,0),.064);
+ const pin=grp(scene);
+ bar(pin,steel,V(0,0,0),V(0,.24,0),.041);
+ box(pin,glow('#89ffc4'),0,.24,0,.11,.04,.15);
  const frame=grp(scene);
  for(const d of [-1,1]){box(frame,light,0,.16,1*d,4,.035,.05);box(frame,light,2*d,.16,0,.05,.035,2)}
  const mark=sign(scene,'FMS   /   SHARED HAZARD',3.5,.49,12.2,3.51,-3.42,'#fff2aa','#954e24');
@@ -143,7 +146,7 @@ export function recovery(scene,fleet){
   rings[3].visible=rings[2].visible=['WALK','REPAIR','CHECK'].includes(f.service?.phase);if(f.northTech)rings[2].position.copy(f.northTech);if(f.northVan)rings[3].position.copy(f.northVan);
   rings[0].visible=rings[1].visible=!!j?.human;mark.visible=f.hazard;
   tech.visible=!!j?.human&&f.role!=='tech';frame.visible=!!j?.site&&!['SHOP','RELEASE','RETURN TO LINE','REJOIN'].includes(a);
-  hazard.visible=!!j?.site;cord.visible=false;
+  hazard.visible=!!j?.site;cord.visible=pin.visible=false;
   cones.forEach(o=>o.visible=false);
   if(!j?.site)return;
   const target=fleet.trucks[j.id].root;
@@ -155,10 +158,13 @@ export function recovery(scene,fleet){
   const pace=['ON FOOT','BOARD'].includes(a)?.51*Math.sin(t*10):0;
   legs.forEach((o,i)=>o.rotation.x=i?pace:-pace);
   arms.forEach((o,i)=>o.rotation.x=['HITCH','REPAIR'].includes(a)?-1.32+.28*Math.sin(t*7):i?-pace:pace);
-  cones.forEach((o,i)=>{o.visible=j.cones;o.position.copy(j.site).add(V(i<2?-2.28:2.28,.07,i%2?-.81:.81));o.scale.setScalar(a==='ON FOOT'?smooth(.19*i,.19*i+.35,j.t):1)});
-  if((j.type==='tow'&&['TOW','HITCH','CLEAR','BOARD','DEPART','SHOP'].includes(a))||(j.type==='mud'&&['REPAIR','CLEAR','BOARD','WINCH'].includes(a))){
+  cones.forEach((o,i)=>{o.visible=j.cones;o.position.copy(j.site).add(V(i<2?-2.28:2.28,.07,i%2?-.81:.81));o.scale.setScalar(a==='MARKING'?smooth(.52*i,.52*i+.48,j.t):a==='BOARD'?1-smooth(.4*(3-i),.4*(3-i)+.55,j.t):1)});
+  if((j.type==='tow'&&['TOW','LOCKING','CLEAR','BOARD','DEPART','SHOP'].includes(a))||(j.type==='mud'&&['REPAIR','CLEAR','BOARD','WINCH'].includes(a))){
    const b=j.type==='mud'?vp.p.clone():tow.p.localToWorld(V(-1.46,.02,0)),end=target.localToWorld(V(1.29,.02,0));
-   const diff=b.sub(end);cord.visible=a!=='HITCH'||j.t>3.1;cord.position.copy(end).addScaledVector(diff,.5);cord.position.y+=.44;
+   const diff=b.sub(end);cord.visible=true;cord.position.copy(end).addScaledVector(diff,.5);cord.position.y+=.44;
+   if(j.type==='tow'){
+    pin.visible=true;pin.position.copy(cord.position);pin.position.y+=a==='LOCKING'?.42*(1-smooth(0,.85,j.t)):0
+   }
    cord.scale.y=diff.length();cord.quaternion.setFromUnitVectors(V(0,1,0),diff.normalize())
   }
  }

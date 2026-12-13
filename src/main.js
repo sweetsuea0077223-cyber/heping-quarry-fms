@@ -88,7 +88,7 @@ function hud(){
 let prev=performance.now(),last=0,frames=0,fpsT=performance.now(),fps=0;
 function tick(now){
  let dt=Math.min(.12,(now-prev)/1000);prev=now;frames++;if(now-fpsT>1000){fps=Math.round(frames*1000/(now-fpsT));frames=0;fpsT=now}
- if(!pause){pov.input(dt*speed);f.step(dt*speed)}
+ if(!pause){const rate=f.role==="tech"?pov.rate():speed;pov.input(dt*rate);f.step(dt*rate)}
  if(script>=0){let t=f.time-script;if(t>16){f.clear();script=-1}else f.inject({slip:t>2,ghost:t>4,dust:t>7,delay:t>10?180:0,loss:t>10?5:0})}
  fleet.update(f);yard.update(f);rescue.update(f,night);
  if(!f.role){

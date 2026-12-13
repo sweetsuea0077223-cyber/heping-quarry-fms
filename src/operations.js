@@ -272,7 +272,7 @@ function wheelDust(scene){
   for(const wheels of sets)for(const w of wheels){
    const p=w.getWorldPosition(V()),q=prev.get(w);
    if(q&&q.distanceTo(p)<.132)continue;
-   prev.set(w,p.clone());if(!q||q.distanceTo(p)>1.4)continue;
+   prev.set(w,p.clone());if(p.x>-9&&p.x< -3&&p.z< -14&&p.z> -23)continue;if(!q||q.distanceTo(p)>1.4)continue;
    p.y+=.04;
    p.z+=(rand(idx+1)-.5)*.28;
    active[idx]={p,t:time,l:1.42+rand(idx+18)*.96};idx=(idx+1)%n;

@@ -333,7 +333,9 @@ function phase(f,p){
 }
 export function action(f,key){
  const j=f.inc;if(!j||f.emergency)return;
- if(key==='cone'&&j.phase==='SECURE'){j.cones=true;phase(f,'ON FOOT')}
+ if(key==='respond'&&j.phase==='CALL')phase(f,'DISPATCH');
+ if(key==='cone'&&j.phase==='SECURE'){j.cones=true;phase(f,f.manualTech?'MARKING':'ON FOOT')}
+ if(key==='pin'&&j.phase==='ALIGN'){j.pinned=true;phase(f,'LOCKING')}
  if(key==='work'&&j.phase==='ON FOOT'&&j.cones&&j.walk>=.94)phase(f,j.type==='tow'?'HITCH':'REPAIR');
  if(key==='leave'&&j.phase==='CLEAR'){phase(f,'BOARD')}
 }
@@ -361,7 +363,7 @@ function incidentStep(f,dt){
   if(Math.abs(c.s-j.target)<.0001&&!c.job){
    c.off=true;c.speed=0;j.site=drivePose(c).p.clone();
    if(f.lock===c.id)f.lock=-1;
-   if(j.type==='mud')f.hazard=true;phase(f,j.type==='slow'?'YIELD':j.type==='vr'?'CALIBRATE':'DISPATCH')
+   if(j.type==='mud')f.hazard=true;phase(f,j.type==='slow'?'YIELD':j.type==='vr'?'CALIBRATE':f.manualTech?'CALL':'DISPATCH')
   }break;
  case 'YIELD':if(t>=25||t>5&&j.passes)phase(f,'MERGE');break;
  case 'CALIBRATE':if(t>=7)phase(f,'MERGE');break;
@@ -371,11 +373,15 @@ function incidentStep(f,dt){
   if(j.van>=len&&(!heavy||j.tow<=5.8)){
    j.human=true;phase(f,'SECURE');f.note('技師現場作業中 · 鄰近無人車鎖定安全停讓')
   }break;
+ case 'CALL':if(!f.manualTech)action(f,'respond');break;
+ case 'MARKING':if(t>=2.4)phase(f,'ON FOOT');break;
+ case 'ALIGN':if(!f.manualTech)action(f,'pin');break;
+ case 'LOCKING':if(t>=1.45)phase(f,'CLEAR');break;
  case 'SECURE':if(!f.manualTech&&t>=1.5)action(f,'cone');break;
  case 'ON FOOT':
   if(!f.manualTech){j.walk=clamp(j.walk+dt/2.5);if(j.walk===1)action(f,'work')}
   break;
- case 'HITCH':j.tow=5.8-2.36*smooth(0,3.4,t);if(t>5)phase(f,'CLEAR');break;
+ case 'HITCH':j.tow=5.8-2.36*smooth(0,3.4,t);if(t>=3.45)phase(f,'ALIGN');break;
  case 'REPAIR':if(t>6)phase(f,'CLEAR');break;
  case 'CLEAR':if(!f.manualTech&&t>1.2)action(f,'leave');break;
  case 'BOARD':
