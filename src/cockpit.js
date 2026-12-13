@@ -11,6 +11,7 @@ const states={
 };
 export const status=x=>english?x:(states[x]||x);
 const dict={
+ '車輛所職碩':'Vehicle Engineering · In-service Master’s',
  '花蓮和平礦場 FMS 互動小世界':'Heping Quarry · Fleet Control',
  '僅供學術研究與教育用途 · 試驗前概念展示（非商業用途）':'For Educational & Research Purposes Only · Concept Sim Demo (Pre-Experiment, Non-Commercial)',
  'FMS　/　雙線調度':'FMS　/　Dispatch','南線　/　原礦場人救演練':'SOUTH　/　Recovery','液壓異常':'Hydraulics','冷卻異常':'Cooling','動力全失':'Power loss','感測失聯':'Link loss','泥漿受困':'Bogged','VR 接管':'VR takeover','慢車讓行':'Yield','過熱送修':'Overheat',

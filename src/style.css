@@ -124,3 +124,7 @@ button:disabled{opacity:.62;cursor:default}
 .technician #actions button[hidden]{display:none}
 .technician #actions button{min-height:38px;font-size:13px}
 @media(max-height:480px){.technician #taskBox{bottom:5px;padding:6px 9px}.technician #taskHint{font-size:12px}.technician #taskMeter{margin:4px 0}}
+#author{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 9px;margin:4px 0 6px;font:normal 12px/1.45 "Segoe UI","Microsoft JhengHei",sans-serif;color:#d6e3ec}
+#author strong{color:#fff}#author a{color:#83ebd2;pointer-events:auto;text-decoration:none}
+#author a:is(:hover,:focus-visible){text-decoration:underline}
+@media(max-width:940px){#author{font-size:11px;column-gap:7px;margin:3px 0 4px}}
