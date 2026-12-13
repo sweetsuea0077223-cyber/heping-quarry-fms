@@ -5,20 +5,38 @@ import {world,V} from './world.js';
 import {vehicles} from './fleet.js';
 const $=id=>document.getElementById(id),f=new Fleet(),s=new T.Scene(),cam=new T.PerspectiveCamera(35,1,.08,240),r=new T.WebGLRenderer({alpha:true,antialias:true});
 r.setPixelRatio(Math.min(devicePixelRatio,1.5));r.shadowMap.enabled=true;r.shadowMap.type=T.PCFShadowMap;
-document.body.append(r.domElement);const ctl=new OrbitControls(cam,r.domElement);ctl.maxPolarAngle=1.48;ctl.maxDistance=125;ctl.minDistance=4;
+document.body.append(r.domElement);const ctl=new OrbitControls(cam,r.domElement);ctl.maxPolarAngle=1.48;ctl.maxDistance=160;ctl.minDistance=4;ctl.enableDamping=true;ctl.dampingFactor=.08;
 const sky=new T.HemisphereLight(0xfffaff,0x94846c,1.86),sun=new T.DirectionalLight(0xfff1db,2.26);
 sun.position.set(24,42,18);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-29,right:29,top:29,bottom:-29});sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.0006;s.add(sun,sky);
 const yard=world(s),fleet=await vehicles(s,yard);
 let view=0,speed=1,pause=false,script=-1,follow=V();
-function resize(){cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();cam.setViewOffset(innerWidth,innerHeight,document.body.className?0:135,0,innerWidth,innerHeight);r.setSize(innerWidth,innerHeight)}
+const isMob=()=>innerWidth<=820;
+function syncButtons(){
+ const c=document.body.classList;
+ $('hide').textContent=c.contains('clean')?'顯示介面':'隱藏介面';
+ $('panel').textContent=c.contains('fold')?(isMob()?'調度面板':'展開側欄'):(isMob()?'收合面板':'收合側欄');
+}
+function resize(){
+ const mob=isMob(),aspect=innerWidth/Math.max(1,innerHeight);
+ cam.aspect=aspect;
+ cam.fov=aspect<.85?Math.min(64,Math.round(36/Math.max(.52,aspect))):35;
+ cam.clearViewOffset();
+ if(!mob&&!document.body.classList.contains('clean')&&!document.body.classList.contains('fold')){
+  cam.setViewOffset(innerWidth,innerHeight,135,0,innerWidth,innerHeight);
+ }
+ cam.updateProjectionMatrix();
+ r.setSize(innerWidth,innerHeight);
+ syncButtons();
+}
+if(isMob())document.body.classList.add('fold');
 window.onresize=resize;resize();
 const presets=[[[0,-.5,1.5],[23,38,53]],[[0,.6,0],[5,3.8,6]],[[-11,5,-7],[6,5,4]],[[4,2,-1],[-3,19,22]],[[12,1,9],[5,6,9]],[[0,0,1.5],[0,60,.01]]];
-function go(i){view=i;let [p,d]=presets[i];ctl.target.set(...p);if(i===1){follow.copy(fleet.trucks[0].root.position);ctl.target.add(follow)}cam.position.copy(ctl.target).add(V(...d));ctl.update();[...$('views').children].forEach((b,j)=>b.classList.toggle('active',j===i))}
+function go(i){view=i;let [p,d]=presets[i];ctl.target.set(...p);if(i===1){follow.copy(fleet.trucks[0].root.position);ctl.target.add(follow)}const pull=isMob()&&innerWidth<innerHeight&&(i===0||i===5)?1.28:1;cam.position.copy(ctl.target).add(V(...d).multiplyScalar(pull));ctl.update();[...$('views').children].forEach((b,j)=>b.classList.toggle('active',j===i))}
 '全景小世界 跟拍AXL 裝載站 窄道交會 破碎站 俯視'.split(' ').forEach((n,i)=>{let b=document.createElement('button');b.onclick=()=>go(i);b.textContent=n;$('views').append(b)});go(0);
 for(let k of ['slip','dust','ghost','delay','loss'])$(k).oninput=()=>f.inject({[k]:$(k).type==='range'?+$(k).value:$(k).checked});
-$('reset').onclick=()=>{script=-1;f.clear()};$('demo').onclick=()=>{f.clear();pause=false;script=f.time;go(1)};
+$('reset').onclick=()=>{script=-1;f.clear()};$('demo').onclick=()=>{f.clear();pause=false;script=f.time;go(1);if(isMob()){document.body.classList.add('fold');resize()}};
 $('pause').onclick=()=>pause=!pause;$('speed').onclick=()=>speed=3-speed;$('tags').onclick=()=>$('labels').hidden=!$('labels').hidden;
-for(let k of ['hide','panel'])$(k).onclick=()=>{document.body.classList.toggle(k==='hide'?'clean':'fold');resize();$(k).textContent=document.body.className?'顯示介面':k==='hide'?'隱藏介面':'收合側欄'};
+for(let k of ['hide','panel'])$(k).onclick=()=>{document.body.classList.toggle(k==='hide'?'clean':'fold');resize()};
 ['day','sunset','night'].forEach((k,i)=>$(k).onclick=()=>{
  sky.intensity=[1.86,1.35,.67][i];sun.intensity=[2.26,2.35,.42][i];sun.color.set([0xfff1db,0xff9854,0x86aaff][i]);document.body.style.background=['linear-gradient(#749bac,#c4d9d7)','linear-gradient(#926478,#ffbf83)','linear-gradient(#081727,#20394a)'][i];yard.lights.forEach(o=>o.visible=i>0);fleet.beams.forEach(o=>o.visible=i>0);s.fog=i===2?new T.Fog(0x0b1a28,70,150):null;sky.groundColor.set([0x94846c,0x8a6a5a,0x223040][i])
 });$('day').click();
