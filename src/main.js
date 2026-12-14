@@ -77,13 +77,46 @@ function hud(){
  $('ticket').textContent=job?translate(job.type)+' · '+(job.id<0?tr('等待北線滿載車','Waiting for load'):'AXL-0'+(job.id+1))+' · '+status(job.phase):tr('維修車待命 · AXL-09 例行保養','Crew ready · AXL-09 maintenance');
  const avg=f.cars.reduce((v,c)=>v+Math.abs(c.speed||0),0)/8;
  $('production').textContent=tr('產能維持率 ','Throughput ')+(f.clock<60?'—':Math.round(6000*f.scores.length/Math.min(120,f.clock)/4.8)+'%')+tr(' · 均速 ',' · Avg ')+avg.toFixed(2)+' m/s'+(f.hazard?tr(' · 避滑',' · Hazard'):'');
- $('southJob').textContent=(j?'AXL-0'+(j.id+1)+' · '+status(j.phase):tr('南線待命','South ready'))+(j?.human?tr(' · 人員禁行區',' · HUMAN ZONE'):f.bypass||j?.type==='tow'?tr(' · 繞行',' · Bypass'):f.hold?' · HOLD':'');
+ $('southJob').textContent=(j?'AXL-0'+(j.id+1)+' · '+status(j.phase):tr('南線待命','South ready'))+(j?.human?tr(' · 人員禁行區',' · HUMAN ZONE'):f.bypass||j?.type==='tow'?tr(' · 旁道交替通行',' · Alternate'):f.hold?' · HOLD':tr(' · 滿載主道／空車旁道',' · Main loaded / Side empty'));
  for(const b of document.querySelectorAll('[data-job],#hydraulic,#thermal'))b.disabled=!!(j||job||f.emergency);
  document.querySelector('[data-role=tech]').disabled=!!(job||f.emergency||j&&['vr','slow'].includes(j.type));
  $('radar').disabled=f.emergency||f.radar;
  $('radar').textContent=f.radar?tr('雷達輔助中 · ','Radar · ')+Math.ceil(f.radarEnd-f.clock)+tr(' 秒',' s'):tr('粉塵遮蔽 · 雷達續行','Dust · Radar fallback');
  $('log').innerHTML=f.logs.map(([t,m])=>Math.floor(t)+'s　'+translate(m)).join('<br>')
 
+}
+// Draw shared primitives together. Keep the original nodes for animation and picking.
+const batches=[];
+{
+ const groups=new Map();
+ s.traverse(o=>{
+  const m=o.material;
+  if(!o.isMesh||o.isInstancedMesh||!m||m.transparent||m.map||m.vertexColors||m.side!==T.FrontSide||o.name.startsWith('wheel')||!(m.isMeshLambertMaterial||m.isMeshBasicMaterial)||m.emissive?.getHex())return;
+  const key=[o.geometry.id,m.type,o.castShadow,o.receiveShadow].join('/');
+  if(!groups.has(key))groups.set(key,[]);
+  groups.get(key).push(o)
+ });
+ for(const nodes of groups.values()){
+  if(nodes.length<5)continue;
+  const first=nodes[0],mat=first.material.clone();mat.color.set(0xffffff);
+  const group=new T.InstancedMesh(first.geometry,mat,nodes.length);
+  group.frustumCulled=false;group.castShadow=first.castShadow;group.receiveShadow=first.receiveShadow;
+  group.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  for(const o of nodes)o.layers.disable(0);
+  s.add(group);batches.push({nodes,group})
+ }
+}
+function syncBatches(){
+ s.updateMatrixWorld();
+ for(const {nodes,group} of batches){
+  let n=0;
+  outer:for(const o of nodes){
+   for(let a=o;a;a=a.parent)if(!a.visible)continue outer;
+   group.setMatrixAt(n,o.matrixWorld);group.setColorAt(n++,o.material.color)
+  }
+  group.count=n;group.instanceMatrix.needsUpdate=true;
+  if(group.instanceColor)group.instanceColor.needsUpdate=true
+ }
 }
 let prev=performance.now(),last=0,frames=0,fpsT=performance.now(),fps=0;
 function tick(now){
@@ -99,7 +132,7 @@ function tick(now){
  }
  if(view===7){const dx=haulCenter()-haulFollow;cam.position.x+=dx;ctl.target.x+=dx;haulFollow+=dx}
  if(view===1){let a=fleet.trucks[0].root.position,d=a.clone().sub(follow);cam.position.add(d);ctl.target.add(d);follow.copy(a)}
- ctl.update()}pov.render(now/1000);wheelDetail();if(!f.role&&(view===6||view===13||cam.position.distanceTo(V(-4,3.09,15))<12))fleet.ops.feed(r,now/1000);if(now-shadowT>120){r.shadowMap.needsUpdate=true;shadowT=now}r.render(s,cam);if(window.bootReady){window.bootReady();window.bootReady=null}
+ ctl.update()}pov.render(now/1000);wheelDetail();syncBatches();if(!f.role&&(view===6||view===13||cam.position.distanceTo(V(-4,3.09,15))<12))fleet.ops.feed(r,now/1000);if(now-shadowT>120){r.shadowMap.needsUpdate=true;shadowT=now}r.render(s,cam);if(window.bootReady){window.bootReady();window.bootReady=null}
  const placed=[],mobSlim=isMob()&&(view===0||view===5);for(let [o,b,h] of fleet.labels){let p=o.position.clone();p.y+=h;p.project(cam);let x=(1+p.x)*innerWidth/2,y=(1-p.y)*innerHeight/2;
   const keepMob=b.textContent.startsWith('AXL-01')||b.textContent.startsWith('R560-01')||b.textContent.startsWith('Δ');
   if(f.role||view===15&&f.inc&&o!==fleet.trucks[f.inc.id].root||(mobSlim&&!keepMob)||(view===0||view===5)&&b.textContent.includes("WL-")||b.hidden||Math.abs(p.z)>1||view===6||view===13||x<40||x>innerWidth-40||y<34||y>innerHeight-6){b.style.display='none';continue}

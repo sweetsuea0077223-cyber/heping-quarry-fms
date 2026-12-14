@@ -136,3 +136,18 @@ button:disabled{opacity:.62;cursor:default}
 #actions:has(button:not([hidden]))+#crewOptions:has(button:not([hidden])){margin-top:8px}
 #crewOptions #crewSound{font-size:12px;color:#b6cbd4;background:none}
 @media(max-width:480px){#crewOptions button{font-size:11px;padding:4px 6px}.technician #crewOptions{gap:5px}}
+
+#shopPanel{margin:0 0 9px;text-align:left}
+#shopTitle{color:#89f3d1;font-size:12px;letter-spacing:1px}
+#checks{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
+#checks span{background:#183d50;border-radius:6px;padding:6px 8px;font-size:13px}
+#checks b{display:block;color:#e9c47b}
+#checks .bad{background:#5a302c}#checks .bad b{color:#ffb196}#checks .ok b{color:#81ecc9}
+.technician #actions.selectPart{grid-template-columns:repeat(3,1fr)}
+.technician #actions.selectPart button[data-key]{grid-column:auto;grid-row:auto}
+@media(max-height:500px){.technician:has(#shopPanel:not([hidden])) #taskBox{width:41vw;right:8px;left:auto;transform:none}#checks span{font-size:11px;padding:4px}#shopTitle{font-size:10px}.technician #actions.selectPart button[data-key]{font-size:12px}}
+
+#exitRole{top:max(14px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));min-height:46px;z-index:5;touch-action:manipulation}
+#actions [data-key=park]{grid-column:span 2}
+#actions [data-key=overview]{grid-column:span 3;background:#77e5c4;color:#062735;font-weight:700}
+@media(max-height:460px){#actions:has([data-key=park]) button{min-height:32px}}

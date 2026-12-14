@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {box,bar,grp,mesh,glow,sign,V} from './world.js';
-import {routes,bays,mid,towPath,homePath,routePose,point,pose,drivePose,smooth,clamp,curve} from './sim/fmsEngine.js';
+import {routes,bays,pass,reserveMiddle,mid,towPath,homePath,routePose,point,pose,drivePose,smooth,clamp,curve} from './sim/fmsEngine.js';
 const coal='#172831',steel='#52616b',gold='#f4ae25',ivory='#e6e6d8',teal='#03646b';
 function ribbon(parent,path,width,off,col,height=.035){
  const n=Math.ceil(path.getLength()*5),verts=[],idx=[];
@@ -59,14 +59,16 @@ function buildRoads(scene){
  const bypass=new T.CatmullRomCurve3(Array.from({length:81},(_,i)=>{
   const s=mid-9+18*i/80,a=point(s);a.z+=(3.64-a.z)*smooth(9,4,Math.abs(s-mid));return a
  }));
- ribbon(fixed,bypass,1.86,0,'#b59566',.034);
+ const crossover=ribbon(scene,bypass,1.86,0,'#b59566',.034);
+ const emptyLane=new T.CatmullRomCurve3(Array.from({length:81},(_,i)=>drivePose({s:pass[1]-9+18*i/80,detour:pass[1],id:0}).p));
+ ribbon(fixed,emptyLane,1.86,0,'#b59566',.049);
  const heads=[];
  for(const d of [-1,1]){
   const lamp=glow('#ff4335');heads.push(lamp);
   box(fixed,coal,d*5.5,2.76,4.45,.105,1.52,.105);
   box(fixed,lamp,d*5.5,3.52,4.45,.34,.34,.34)
  }
- sign(fixed,'B2   /   BYPASS',3,.46,0,2.81,4.66);
+ sign(fixed,'B2 / RETURN',3,.46,0,2.81,4.66);
  const fence=box(scene,glow('#ff4536'),0,2.49,3.6,.07,.09,1.8);
  // Workshop extension with inspection apron
  box(fixed,'#666969',-5.65,4.2,-18.7,7.3,.082,5.62);
@@ -74,7 +76,10 @@ function buildRoads(scene){
  box(fixed,teal,-6,7,-18.7,6.6,.16,4.88);
  sign(fixed,'SOUTH   /   RECOVERY',5,.5,-6,6.65,-16.23);
  flatten(fixed);
- return f=>{const open=f.bypass||f.cars.some(c=>c.detour)||f.inc?.type==='tow'&&!!f.inc.site;fence.visible=!open;heads.forEach(m=>m.color.set(open?'#37f98c':'#ff4534'))}
+ return f=>{const occupied=f.cars.slice(0,4).some(c=>c.detour);
+  crossover.visible=f.bypass||!!(f.inc?.type==='tow'&&f.inc.site)||f.lock>=0&&!!f.cars[f.lock].detour;
+  const open=occupied||!(f.hold||f.emergency||reserveMiddle(f.inc));
+  fence.visible=!open;heads.forEach(m=>m.color.set(open?'#37f98c':'#ff4534'))}
 }
 function vehicle(scene,tow){
  const p=grp(scene),paint=tow?gold:ivory,blink=glow('#ff9415');
@@ -136,11 +141,38 @@ export function recovery(scene,fleet){
  const pin=grp(scene);
  bar(pin,steel,V(0,0,0),V(0,.24,0),.041);
  box(pin,glow('#89ffc4'),0,.24,0,.11,.04,.15);
+ // Workshop turntable, diagnostic trolley and three removable training modules.
+ mesh(scene,new T.CylinderGeometry(1.76,1.76,.062,48),'#435158',-7,4.223,-18.26);
+ const cart=grp(scene,-5.92,4.26,-17.52),modules=[];
+ box(cart,steel,0,.41,0,.77,.72,.45);
+ box(cart,coal,0,.85,0,.83,.52,.18);
+ sign(cart,'AXL   /   DIAG',.71,.14,0,1,.105);
+ for(let i=0;i<3;i++){
+  const lamp=glow('#aac5cc'),part=grp(cart,(i-1)*.245,.77,.155);
+  box(part,'#8796a2',0,0,0,.202,.19,.185);
+  box(part,lamp,0,.015,.096,.16,.055,.012);
+  modules.push({part,lamp})
+ }
+ for(const x of [-.28,.28])for(const z of [-.15,.15])bar(cart,coal,V(x-.04,.05,z),V(x+.04,.05,z),.055);
  const frame=grp(scene);
  for(const d of [-1,1]){box(frame,light,0,.16,1*d,4,.035,.05);box(frame,light,2*d,.16,0,.05,.035,2)}
  const mark=sign(scene,'FMS   /   SHARED HAZARD',3.5,.49,12.2,3.51,-3.42,'#fff2aa','#954e24');
  function update(f,night){
   roads(f);const j=f.inc,t=f.clock,a=j?.phase;
+  cart.visible=!!j?.shop;
+  if(cart.visible){
+   const stage=j.shop,t=j.elapsed;
+   const slide=stage==='RECEIVE'?smooth(0,.85,t):stage==='CLOSE'?1-smooth(0,1.1,t):1;
+   cart.position.x=-5.25-.67*slide;
+   modules.forEach(({part,lamp},i)=>{
+    const bad=['power','signal','drive'][i]===j.fault;
+    const scanned=stage!=='RECEIVE'&&(stage!=='SCAN'||t>=(i+1)*.85);
+    const testing=j.repaired&&!j.verified&&(stage!=='TEST'||t<(i+1)*1.15);
+    lamp.color.set(!scanned?'#71888c':testing?'#ffb635':bad&&!j.repaired?'#ff432c':'#41ffab');
+    const lift=bad&&stage==='SWAP'?smooth(.4,1.38,t)-smooth(1.8,2.94,t):0;
+    part.position.z=.155+.39*lift;part.position.y=.77+.14*lift
+   })
+  }
   const vp=j?.vanPose||routePose(routes.tow,0),tp=j?.towPose||routePose(towPath,towPath.getLength());
   van.update(vp,t,j?.van||0,j?.van>0,night);tow.update(tp,t,j?.tow||0,j?.type==='tow',night);
   rings[3].visible=rings[2].visible=['WALK','REPAIR','CHECK'].includes(f.service?.phase);if(f.northTech)rings[2].position.copy(f.northTech);if(f.northVan)rings[3].position.copy(f.northVan);
@@ -152,14 +184,16 @@ export function recovery(scene,fleet){
   const target=fleet.trucks[j.id].root;
   hazard.position.copy(target.position);hazard.quaternion.copy(target.quaternion);frame.position.copy(target.position);frame.quaternion.copy(target.quaternion);
   light.color.set(Math.sin(t*12)>0?'#ff3929':'#ffb82a');
-  hood.visible=a==='REPAIR'&&j.type!=='mud';hood.rotation.z=1.15*smooth(0,1,j.t);
+  hood.visible=a==='REPAIR'&&j.type!=='mud'||!!j.shop;
+  hood.rotation.z=1.15*(j.shop?(j.shop==='CLOSE'?1-smooth(0,1,j.elapsed):j.shop==='RECEIVE'?smooth(0,.85,j.elapsed):1):smooth(0,1,j.t));
+  if(j.verified)light.color.set('#50e3b0');
   tech.position.copy(j.tech);tech.rotation.set(0,Math.atan2(j.site.x-j.tech.x,j.site.z-j.tech.z),0);
   rings[0].position.copy(j.tech);rings[1].position.copy(vp.p);
   const pace=['ON FOOT','BOARD'].includes(a)?.51*Math.sin(t*10):0;
   legs.forEach((o,i)=>o.rotation.x=i?pace:-pace);
   arms.forEach((o,i)=>o.rotation.x=['HITCH','REPAIR'].includes(a)?-1.32+.28*Math.sin(t*7):i?-pace:pace);
   cones.forEach((o,i)=>{o.visible=j.cones;o.position.copy(j.site).add(V(i<2?-2.28:2.28,.07,i%2?-.81:.81));o.scale.setScalar(a==='MARKING'?smooth(.52*i,.52*i+.48,j.t):a==='BOARD'?1-smooth(.4*(3-i),.4*(3-i)+.55,j.t):1)});
-  if((j.type==='tow'&&['TOW','LOCKING','CLEAR','BOARD','DEPART','SHOP'].includes(a))||(j.type==='mud'&&['REPAIR','CLEAR','BOARD','WINCH'].includes(a))){
+  if((j.type==='tow'&&(['TOW','LOCKING','CLEAR','BOARD','DEPART'].includes(a)||a==='SHOP'&&j.t<1.15))||(j.type==='mud'&&['REPAIR','CLEAR','BOARD','WINCH'].includes(a))){
    const b=j.type==='mud'?vp.p.clone():tow.p.localToWorld(V(-1.46,.02,0)),end=target.localToWorld(V(1.29,.02,0));
    const diff=b.sub(end);cord.visible=true;cord.position.copy(end).addScaledVector(diff,.5);cord.position.y+=.44;
    if(j.type==='tow'){

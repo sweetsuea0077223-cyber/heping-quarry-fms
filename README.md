@@ -1,4 +1,8 @@
-# 花蓮和平礦場 FMS 互動小世界 · Heping Quarry v3.6.0
+# 花蓮和平礦場 FMS 互動小世界 · Heping Quarry v3.6.2
+
+B2 平時滿載車走主道，空車走回程旁道，可同時會車。主道改道時，旁道改為雙向交替通行。救援車穿越時兩線管制。
+
+鏟土機可按「退回待命位」收斗並降臂，保留斗內載料。按「交還 AI・返回全景」、右上「退出第一人稱」或 Esc 交回控制。
 
 僅供學術研究與教育用途 · 試驗前概念展示（非商業用途）
 
@@ -8,7 +12,7 @@ For Educational & Research Purposes Only · Concept Sim Demo (Pre-Experiment, No
 
 國立臺北科技大學 車輛工程系碩士在職專班（吳逢庭）研究構想概念展示。場景、道路、車速、載重、感測與連線數值均為示意。AXL-01 [REAL] 代表預定實車席位，本網站沒有接入實車。請勿據此進行現場調度或安全決策。
 
-[開啟礦場 / Launch](https://sweetsuea0077223-cyber.github.io/heping-quarry-fms/?v=3.6.0)
+[開啟礦場 / Launch](https://sweetsuea0077223-cyber.github.io/heping-quarry-fms/?v=3.6.2)
 
 ## 操作
 
@@ -19,9 +23,13 @@ For Educational & Research Purposes Only · Concept Sim Demo (Pre-Experiment, No
 - 點「技師救車」跟拍異常車，等候通報後接單出勤。放置三角錐、走近、指揮倒車對位、插入固定銷，再確認淨空並上車。拖吊後可看進廠和重新上線。其他故障依提示操作。空白鍵執行目前動作，Esc 交回自動調度。可切換車外跟拍、關提示音或選擇連續 3 倍速，抵達互動階段恢復原速。FMS 席能注入訊號異常、切換中繼、停讓、繞行或派車。拖曳可轉頭，Esc 或退出按鈕交還自動操作。
 - 產能維持率以近 120 秒內兩線實際模擬卸料趟次折算每分鐘，相對於示例目標 4.8 趟／分。起始未滿 60 秒不顯示，比率可超過 100%。均速取 8 台 AXL 的模擬速度絕對值平均，含停車，不計拖行速度。
 
+## 返廠維修
+
+技師模式下，動力全失的 AXL 拖回廠後會停在工位等待操作。按「開始診斷」，查看供電、訊號與驅動的狀態，點選異常模組或按 1、2、3 選擇。選到正常模組可重新判讀。按「斷電並更換模組」執行模擬維修，再按「開始複測」。三項通過後才可簽核放行。退出第一人稱會交還自動模式。這是模擬工單，沒有使用原廠故障碼或實車維修資料。
+
 ## Controls
 
-Drag to look around, scroll or pinch to zoom. Open Dispatch on phones. Select a recovery scenario or enter a role. Use WASD, arrows and Q/E for the loader, or hold the touch controls. Place cones, approach, repair or rig, then withdraw as the technician. Use the dispatcher screens for relay, hold, bypass and assistance. Press Esc or Exit POV to resume automation.
+Drag to look around, scroll or pinch to zoom. Open Dispatch on phones. Select a recovery scenario or enter a role. Use WASD, arrows and Q/E for the loader, or hold the touch controls. Place cones, approach, repair or rig, then withdraw as the technician. After a tow, run the workshop scan, select the failed module, confirm replacement, retest, then sign off. Use the dispatcher screens for relay, hold, bypass and assistance. Press Esc or Exit POV to resume automation.
 
 All data are synthetic. The REAL label reserves a future physical vehicle slot. No live equipment is connected. The rolling throughput target is an illustrative 4.8 unloads per minute. This simulation does not establish operational safety.
 

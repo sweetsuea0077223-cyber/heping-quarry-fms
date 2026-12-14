@@ -57,7 +57,7 @@ export const washX=5.95, gateX=4.6, truckLength=3.51, westEnd=-36.65, eastStart=
 export class Fleet{
  constructor(){
   this.inc=null;this.hazard=false;this.recovered=0;this.slowTime=0;this.conf=.97;this.manualTech=false;this.bypass=false;this.hold=false;this.scores=[];this.shipped=0;this.stock=0;this.transit=[];this.roads=[10.5,15,19.5,24].map((x,id)=>({x,id,paint:id,fill:0,phase:'INBOUND',dist:0,v:0}));this.visit=4;this.haul=this.roads[0];this.radar=false;this.service=null;this.fixed=0;this.by=0;this.north=0;this.clock=0;
-  this.time=0;this.logs=[];this.lock=-1;this.trips=0;this.inputs=def();this.mode='NORMAL';this.emergency=false;
+  this.time=0;this.logs=[];this.lock=this.returnLock=-1;this.trips=0;this.inputs=def();this.mode='NORMAL';this.emergency=false;
   this.cars=[loadS,pass[1]-32,half-26,loop-22].map((s,id)=>({id,s,work:0,fill:id===0||s>half?0:1,job:id===0?'LOADING':'',state:'',speed:0,distance:0,rear:0,cycles:0,back:0}));
   for(const [i,s] of [18,2,62,85].entries())this.cars.push({id:4+i,s,work:0,fill:i?0:1,job:i===1?'LOADING':'',state:'',speed:0,distance:0,rear:0,cycles:0,back:0,pull:0});
   this.note('裝載站授權 • AXL-01');this.step(0)
@@ -104,9 +104,10 @@ export class Fleet{
   for(let c of south){
    const id=c.id,ds=Math.min(...pass.map(p=>Math.abs(c.s-p)));
    const j=this.inc,own=j&&j.id===id;
-   if(c.detour&&Math.abs(c.s-c.detour)>9.5)c.detour=0;
+   if(c.detour&&c.s-c.detour>9.5)c.detour=0;
    const stopped=restrictions(this,c);
    if(c.off&&own||stopped){c.speed=0;c.state=stopped||j.phase;continue}
+   if(this.returnLock===id&&ds>10.6)this.returnLock=-1;
    if(this.lock===id&&ds>10.6){this.lock=-1;this.note('窄道釋放 • 0'+(id+1))}
    if(c.job==='BACK_IN'||c.job==='EXIT_BAY'){
     const reversing=c.job==='BACK_IN',before=c.back;
@@ -141,7 +142,7 @@ export class Fleet{
    let state=c.fill?'HAUL_DOWN':'RETURN_CLIMB';
    const front=Math.min(...south.filter(a=>a!==c&&!a.off).map(a=>wrap(a.s-c.s)));
    let allowed=Math.min(front-(c.s>35&&c.s<57?5.35:4.35),dist);
-   if(this.hold&&ds<=13&&ds>9.9&&this.lock!==id)allowed=0;
+   if(this.hold&&ds<=13&&ds>9.9&&this.lock!==id&&this.returnLock!==id)allowed=0;
    if(j&&j.id!==id&&j.phase==='REJOIN')allowed=Math.min(allowed,wrap(south[j.id].s-c.s)-4.35);
    // Reserve the turning apron and reversing spur until the preceding vehicle leaves.
    if(c.s<L&&c.s>L-18&&south.some(a=>a!==c&&a.s>L-4.3&&a.s<dumpS+2.4)){
@@ -151,12 +152,18 @@ export class Fleet{
    if(allowed<.08&&state!=='WAIT BAY')state=wrap(loadS-c.s)<20?'QUEUING_LOAD':'HOLD';
    const entry=pass.find(p=>Math.abs(p-c.s)<10.7&&c.s<p+9.4);
    if(entry!==undefined){
-    if(this.lock<0&&!reserveMiddle(j)&&c.s>=entry-10.3&&c.s<entry+9.4) {this.lock=id;this.note('窄道預約 • 0'+(id+1))}
-    if(this.lock!==id){allowed=Math.min(allowed,entry-10.1-c.s);state='WAIT_PASSING'}
-    else {
-     if(!c.detour&&ds>=9&&(this.bypass||j?.type==='tow'&&j.site))c.detour=entry;
-     state=c.detour?'BYPASS':'CROSSING_PASSING'
+    // Commit the lane on entry. A diversion waits for opposing traffic to clear.
+    const empty=entry===pass[1], slot=empty?'returnLock':'lock';
+    const other=this[empty?'lock':'returnLock'];
+    const divert=this.bypass||!!(j?.type==='tow'&&j.site);
+    const free=other<0||(!divert&&(empty?!south[other].detour:!!south[other].detour));
+    if(this[slot]<0&&free&&!this.hold&&!reserveMiddle(j)&&c.s>=entry-10.3){
+     this[slot]=id;
+     c.detour=empty||divert&&!(own&&j.type==='tow')?entry:0;
+     this.note((empty?'空車回程':c.detour?'主道改道':'滿載主道')+' • 0'+(id+1))
     }
+    if(this[slot]!==id){allowed=Math.min(allowed,entry-10.1-c.s);state='WAIT_PASSING'}
+    else state=empty?'EMPTY_RETURN':c.detour?'BYPASS':'CROSSING_PASSING'
    }
    const next=c.fill?dumpS:loadS,remaining=wrap(next-c.s);
    if(!c.fill&&remaining<12&&state==='RETURN_CLIMB')state='QUEUING_LOAD';
@@ -331,8 +338,40 @@ function phase(f,p){
  const j=f.inc;j.phase=p;j.t=0;
  f.note('AXL-0'+(j.id+1)+' • '+p)
 }
+// Simulated workshop work order. Codes are local to this scenario.
+const units=['power','signal','drive'];
+function workStage(f,name){
+ const j=f.inc;
+ j.shop=name;j.elapsed=0;j.feedback='';
+ f.note('AXL-0'+(j.id+1)+' · SHOP / '+name)
+}
+function workshop(f,j,dt){
+ j.elapsed+=dt;
+ const auto=!f.manualTech,t=j.elapsed;
+ switch(j.shop){
+ case 'RECEIVE':if(auto&&t>1)action(f,'scan');break;
+ case 'SCAN':if(t>=2.7)workStage(f,'DIAGNOSE');break;
+ case 'DIAGNOSE':if(auto&&t>1)action(f,j.fault);break;
+ case 'ISOLATE':if(auto&&t>1)action(f,'isolate');break;
+ case 'SWAP':if(t>=3.2){j.repaired=true;workStage(f,'READY')}break;
+ case 'READY':if(auto&&t>1)action(f,'test');break;
+ case 'TEST':if(t>=3.6&&j.repaired){j.verified=true;workStage(f,'PASS')}break;
+ case 'PASS':if(auto&&t>1)action(f,'approve');break;
+ case 'CLOSE':if(t>1.5){j.shop=null;phase(f,'RELEASE')}break
+ }
+}
 export function action(f,key){
  const j=f.inc;if(!j||f.emergency)return;
+ if(j.phase==='SHOP'){
+  if(j.shop==='RECEIVE'&&key==='scan')workStage(f,'SCAN');
+  else if(j.shop==='DIAGNOSE'&&units.includes(key)){
+   if(key===j.fault)workStage(f,'ISOLATE');
+   else j.feedback=key
+  }else if(j.shop==='ISOLATE'&&key==='isolate')workStage(f,'SWAP');
+  else if(j.shop==='READY'&&key==='test'&&j.repaired)workStage(f,'TEST');
+  else if(j.shop==='PASS'&&j.verified&&key==='approve')workStage(f,'CLOSE');
+  return
+ }
  if(key==='respond'&&j.phase==='CALL')phase(f,'DISPATCH');
  if(key==='cone'&&j.phase==='SECURE'){j.cones=true;phase(f,f.manualTech?'MARKING':'ON FOOT')}
  if(key==='pin'&&j.phase==='ALIGN'){j.pinned=true;phase(f,'LOCKING')}
@@ -343,7 +382,7 @@ function finishIncident(f){
  const c=f.cars[f.inc.id];c.off=false;c.custom=null;c.shift=0;c.speed=0;
  f.recovered++;f.note('AXL-0'+(c.id+1)+' • RESTORED');f.inc=null;f.manualTech=false
 }
-function reserveMiddle(j){
+export function reserveMiddle(j){
  return j?.route==='lower'&&['DISPATCH','DEPART'].includes(j.phase)
 }
 function crossing(j){
@@ -355,7 +394,7 @@ function inBox(p){return p.x>=-10.6&&p.x<=-.6&&p.z< -6.1&&p.z> -14}
 function incidentStep(f,dt){
  const j=f.inc;if(!j)return;
  const c=f.cars[j.id],path=routes[j.route],len=path.getLength(),end=towPath.getLength(),heavy=j.type==='tow';
- if(reserveMiddle(j)&&f.lock>=0)return;
+ if(reserveMiddle(j)&&(f.lock>=0||f.returnLock>=0))return;
  if(crossing(j)&&f.cars.slice(0,4).some(a=>a!==c&&inBox(drivePose(a).p)))return;
  j.t+=dt;const t=j.t;
  switch(j.phase){
@@ -363,6 +402,8 @@ function incidentStep(f,dt){
   if(Math.abs(c.s-j.target)<.0001&&!c.job){
    c.off=true;c.speed=0;j.site=drivePose(c).p.clone();
    if(f.lock===c.id)f.lock=-1;
+   if(f.returnLock===c.id)f.returnLock=-1;
+   c.detour=0;
    if(j.type==='mud')f.hazard=true;phase(f,j.type==='slow'?'YIELD':j.type==='vr'?'CALIBRATE':f.manualTech?'CALL':'DISPATCH')
   }break;
  case 'YIELD':if(t>=25||t>5&&j.passes)phase(f,'MERGE');break;
@@ -400,7 +441,12 @@ function incidentStep(f,dt){
   const angle=Math.PI*smooth(2,5,t);
   c.custom.dir.set(Math.sin(angle),0,-Math.cos(angle));
   c.custom.lat.set(Math.cos(angle),0,Math.sin(angle));
-  if(t>6)phase(f,'RELEASE');break}
+  if(!j.shop&&t>=5.2){
+   j.fault=units[(f.recovered+j.id)%units.length];
+   j.pinned=false;workStage(f,'RECEIVE')
+  }
+  if(j.shop)workshop(f,j,dt);
+  break}
  case 'RELEASE':
   if(f.cars.slice(0,4).every(a=>a===c||!near(drivePose(a).p,V(-6,4.2,-10),6)))phase(f,'RETURN TO LINE');
   break;
@@ -444,7 +490,7 @@ function restrictions(f,c){
  if(f.service&&['WALK','REPAIR','CHECK'].includes(f.service.phase)&&c.id!==f.service.id&&(near(pos,V(-4,4.2,-21),4.7)||near(pos,V(-4,4.2,-22.2),4.7)))return 'HUMAN HOLD';
  if(!other)return '';
  if(j.human&&(near(pos,j.tech,4.7)||near(pos,j.vanPose?.p,4.7)))return 'HUMAN HOLD';
- if(!j.site||c.id>=4||reserveMiddle(j)&&f.lock===c.id)return '';
+ if(!j.site||c.id>=4||reserveMiddle(j)&&(f.lock===c.id||f.returnLock===c.id))return '';
  if(j.phase==='RETURN TO LINE'&&near(pos,V(-6,4.2,-10),5))return 'CROSSING HOLD';
  if(crossing(j)&&pos.z< -6.1&&pos.z> -14){
   if(inBox(pos))return '';

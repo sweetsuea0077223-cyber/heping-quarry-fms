@@ -172,5 +172,5 @@ export function world(scene){
   list.forEach((e,i)=>o.setMatrixAt(i,e.matrixWorld));o.castShadow=o.receiveShadow=true;base.add(o)
  }
  base.remove(fixed);
- return {tower,station,dump,hx,hz,lights,lamp,update(f){stop.material.color.set(f.cars.slice(0,4).some(c=>c.job==='DUMPING')||f.emergency?'#ff3326':'#54ff85');belts.forEach((o,i)=>{o.position.copy(start).lerp(end,(i/20+f.clock*.21)%1);o.position.y+=.16;o.rotation.x=f.clock*4});signals.forEach((o,i)=>{let go=f.lock<0||f.cars[f.lock].s<L===i<2;o.material.color.set((i%2===1)===go?go?'#43ff96':'#ff3218':'#283238')})}}
+ return {tower,station,dump,hx,hz,lights,lamp,update(f){stop.material.color.set(f.cars.slice(0,4).some(c=>c.job==='DUMPING')||f.emergency?'#ff3326':'#54ff85');belts.forEach((o,i)=>{o.position.copy(start).lerp(end,(i/20+f.clock*.21)%1);o.position.y+=.16;o.rotation.x=f.clock*4});signals.forEach((o,i)=>{let go=!f.emergency&&!f.hold&&(i<2?f.returnLock>=0:f.lock>=0);o.material.color.set((i%2===1)===go?go?'#43ff96':'#ff3218':'#283238')})}}
 }
