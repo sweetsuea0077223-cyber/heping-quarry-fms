@@ -37,7 +37,7 @@ export function world(scene){
   if((z<0?x<7:x<4)||Math.abs(x)>10)continue;
   for(let k=0;k<3;k++)stone(x,z<0?2.42:.51,z+R()*.55,.26+R()*.61,.36+R()*.37,.38,pick(chips))
  }
- B(iron,-8,-3.1,16.12,25,1.55,.2);sign(base,'HEPING QUARRY FMS MICRO-WORLD    ·    NTUT i-CAR CONCEPT',24,1.06,-8,-3.1,16.23,'#f5d697','#354350');
+ B(iron,-8,-3.1,16.12,25,1.55,.2);sign(base,'HEPING QUARRY FMS MICRO-WORLD    ·    NTUT VE CONCEPT',24,1.06,-8,-3.1,16.23,'#f5d697','#354350');
  const road=Array.from({length:402},(_,i)=>center(L*i/401));
  function height(x,z){
   let best=1e6,Y=0;
