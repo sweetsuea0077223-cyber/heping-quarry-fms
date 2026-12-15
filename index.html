@@ -1,11 +1,12 @@
-<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>和平礦場 • FMS</title><link rel="icon" href="data:,"><link rel="stylesheet" href="src/style.css?v=3.6.2">
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>和平礦場 • FMS</title><link rel="icon" href="data:,"><link rel="stylesheet" href="src/style.css?v=3.7.0">
 <script type="importmap">{
   "imports": {
-    "./src/recovery.js":"./src/recovery.js?v=3.6.2","./src/cockpit.js":"./src/cockpit.js?v=3.6.2","three": "./vendor/three.module.js",
-    "./src/fleet.js": "./src/fleet.js?v=3.6.2",
-    "./src/world.js": "./src/world.js?v=3.6.2",
-    "./src/operations.js": "./src/operations.js?v=3.6.2",
-    "./src/sim/fmsEngine.js": "./src/sim/fmsEngine.js?v=3.6.2"
+    "./src/research.js":"./src/research.js?v=3.7.0","./src/sim/trial.js":"./src/sim/trial.js?v=3.7.0",
+    "./src/recovery.js":"./src/recovery.js?v=3.7.0","./src/cockpit.js":"./src/cockpit.js?v=3.7.0","three": "./vendor/three.module.js",
+    "./src/fleet.js": "./src/fleet.js?v=3.7.0",
+    "./src/world.js": "./src/world.js?v=3.7.0",
+    "./src/operations.js": "./src/operations.js?v=3.7.0",
+    "./src/sim/fmsEngine.js": "./src/sim/fmsEngine.js?v=3.7.0"
   }
 }</script>
 <link rel="modulepreload" href="./vendor/three.core.js">
@@ -13,12 +14,12 @@
 <link rel="modulepreload" href="./vendor/utils/BufferGeometryUtils.js">
 <link rel="modulepreload" href="./vendor/GLTFLoader.js">
 <link rel="modulepreload" href="./vendor/OrbitControls.js">
-<link rel="modulepreload" href="./src/main.js?v=3.6.2">
-<link rel="modulepreload" href="./src/world.js?v=3.6.2">
-<link rel="modulepreload" href="./src/sim/fmsEngine.js?v=3.6.2">
-<link rel="modulepreload" href="./src/operations.js?v=3.6.2">
-<link rel="modulepreload" href="./src/fleet.js?v=3.6.2">
-<body><div id="labels"></div><header><small>NTUT　/　i-CAR　　•　　HEPING QUARRY · v3.6.2</small><h1>花蓮和平礦場 FMS 互動小世界</h1><address id="author"><strong>吳逢庭 Ting Wu</strong><span>車輛所職碩</span><a href="mailto:t115448511@ntut.edu.tw">t115448511@ntut.edu.tw</a></address><div>僅供學術研究與教育用途 · 試驗前概念展示（非商業用途）</div><b id="stats">正在載入礦場…</b></header>
+<link rel="modulepreload" href="./src/main.js?v=3.7.0">
+<link rel="modulepreload" href="./src/world.js?v=3.7.0">
+<link rel="modulepreload" href="./src/sim/fmsEngine.js?v=3.7.0">
+<link rel="modulepreload" href="./src/operations.js?v=3.7.0">
+<link rel="modulepreload" href="./src/fleet.js?v=3.7.0">
+<body><div id="labels"></div><header><small>NTUT　/　i-CAR　　•　　HEPING QUARRY · v3.7.0</small><h1>花蓮和平礦場 FMS 互動小世界</h1><address id="author"><strong>吳逢庭 Ting Wu</strong><span>車輛所職碩</span><a href="mailto:t115448511@ntut.edu.tw">t115448511@ntut.edu.tw</a></address><div>僅供學術研究與教育用途 · 試驗前概念展示（非商業用途）</div><b id="stats">正在載入礦場…</b></header>
 <aside><section id="dispatch"><small>FMS　/　雙線調度</small><div id="flow"></div><button id="radar">粉塵遮蔽 · 雷達續行</button><div class="repairs"><button id="hydraulic">液壓異常</button><button id="thermal">冷卻異常</button></div><div id="ticket"></div><div id="production"></div>
 <small>南線　/　原礦場人救演練</small>
 <div id="scenarios"><button data-job="tow">動力全失</button><button data-job="sensor">感測失聯</button><button data-job="mud">泥漿受困</button><button data-job="vr">VR 接管</button><button data-job="slow">慢車讓行</button><button data-job="heat">過熱送修</button></div>
@@ -71,7 +72,7 @@
 })();
 </script>
 <script type="module">
-try{await import('./src/main.js?v=3.6.2')}
+try{await import('./src/main.js?v=3.7.0')}
 catch(e){console.error(e);window.bootError(/webgl/i.test(e.message)?'無法啟動 WebGL 2，請確認瀏覽器圖形加速可用。':e.message)}
 </script>
 </body></html>

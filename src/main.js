@@ -1,3 +1,4 @@
+import {research} from './research.js';
 import {recovery} from './recovery.js';import {incident} from './sim/fmsEngine.js';import {cockpit,language,english,tr,status,translate} from './cockpit.js';
 import * as T from 'three';
 import {OrbitControls} from '../vendor/OrbitControls.js';
@@ -61,6 +62,7 @@ for(const b of document.querySelectorAll('[data-job]'))b.onclick=()=>{
  pause=false;go(15);if(isMob()){document.body.classList.add('fold');resize()}
 };
 function hud(){
+ $('study').textContent=tr('RQ 實驗','RQ Lab');
  syncButtons();for(const k of ['hide','panel'])$(k).textContent=translate($(k).textContent);
 
  const u=f.inputs,col=f.emergency?'#ff7968':f.factor>1?'#ffc757':'#65ebbf';
@@ -118,13 +120,19 @@ function syncBatches(){
   if(group.instanceColor)group.instanceColor.needsUpdate=true
  }
 }
+const lab=research(s,cam,ctl,resize,go);
 let prev=performance.now(),last=0,frames=0,fpsT=performance.now(),fps=0;
 function tick(now){
  let dt=Math.min(.12,(now-prev)/1000);prev=now;frames++;if(now-fpsT>1000){fps=Math.round(frames*1000/(now-fpsT));frames=0;fpsT=now}
- if(!pause){const rate=f.role==="tech"?pov.rate():speed;pov.input(dt*rate);f.step(dt*rate)}
- if(script>=0){let t=f.time-script;if(t>16){f.clear();script=-1}else f.inject({slip:t>2,ghost:t>4,dust:t>7,delay:t>10?180:0,loss:t>10?5:0})}
- fleet.update(f);yard.update(f);rescue.update(f,night);
- if(!f.role){
+ if(!lab.active&&!pause){const rate=f.role==="tech"?pov.rate():speed;pov.input(dt*rate);f.step(dt*rate)}
+ if(!lab.active&&script>=0){let t=f.time-script;if(t>16){f.clear();script=-1}else f.inject({slip:t>2,ghost:t>4,dust:t>7,delay:t>10?180:0,loss:t>10?5:0})}
+ const test=lab.step(dt),shown=test||f;
+ fleet.update(shown);yard.update(shown);rescue.update(shown,night);
+ for(let i=1;i<=3;i++){
+  const t=fleet.trucks[i],visible=!test||(i===1&&test.cars[1].distance<26);
+  t.root.visible=t.link.visible=t.spark.visible=visible
+ }
+ if(lab.active){lab.frame()}else if(!f.role){
  if(view===15){
   const j=f.inc;
   const t=j?.phase==='APPROACH'||j?.phase==='RETURN TO LINE'?fleet.trucks[j.id].root.position:j?.phase==='DISPATCH'?rescue.van.position:j?.phase==='DEPART'?rescue.van.position:['TOW','SHOP','RELEASE'].includes(j?.phase)?rescue.tow.position.clone().lerp(fleet.trucks[j.id].root.position,.57):j?.site?j.site.clone().lerp(rescue.van.position,j.human?.32:0):rescue.van.position;
@@ -132,7 +140,7 @@ function tick(now){
  }
  if(view===7){const dx=haulCenter()-haulFollow;cam.position.x+=dx;ctl.target.x+=dx;haulFollow+=dx}
  if(view===1){let a=fleet.trucks[0].root.position,d=a.clone().sub(follow);cam.position.add(d);ctl.target.add(d);follow.copy(a)}
- ctl.update()}pov.render(now/1000);wheelDetail();syncBatches();if(!f.role&&(view===6||view===13||cam.position.distanceTo(V(-4,3.09,15))<12))fleet.ops.feed(r,now/1000);if(now-shadowT>120){r.shadowMap.needsUpdate=true;shadowT=now}r.render(s,cam);if(window.bootReady){window.bootReady();window.bootReady=null}
+ ctl.update()}pov.render(now/1000);wheelDetail();syncBatches();if(!lab.active&&!f.role&&(view===6||view===13||cam.position.distanceTo(V(-4,3.09,15))<12))fleet.ops.feed(r,now/1000);if(now-shadowT>(cam.position.y>36?380:120)){r.shadowMap.needsUpdate=true;shadowT=now}r.render(s,cam);if(window.bootReady){window.bootReady();window.bootReady=null}
  const placed=[],mobSlim=isMob()&&(view===0||view===5);for(let [o,b,h] of fleet.labels){let p=o.position.clone();p.y+=h;p.project(cam);let x=(1+p.x)*innerWidth/2,y=(1-p.y)*innerHeight/2;
   const keepMob=b.textContent.startsWith('AXL-01')||b.textContent.startsWith('R560-01')||b.textContent.startsWith('Δ');
   if(f.role||view===15&&f.inc&&o!==fleet.trucks[f.inc.id].root||(mobSlim&&!keepMob)||(view===0||view===5)&&b.textContent.includes("WL-")||b.hidden||Math.abs(p.z)>1||view===6||view===13||x<40||x>innerWidth-40||y<34||y>innerHeight-6){b.style.display='none';continue}
@@ -152,11 +160,46 @@ s.traverse(o=>{
  for(let i=0;i<low.attributes.position.count;i++)colors.push(...(i<34?rubber:steel).toArray());
  low.setAttribute('color',new T.Float32BufferAttribute(colors,3));tires.push([o,g,low]);
 });
+// Collapse subpixel geometry for the far overview only. Retain authored normals and colors.
+const distant=[],coarse=new Map();
+s.traverse(o=>{
+ if(!o.isMesh||!['body','Cab','bucket','arm','bed'].includes(o.name))return;
+ const g=o.geometry,pos=g.attributes.position;
+ if(!pos||pos.count<600)return;
+ if(!coarse.has(g)){
+  g.computeBoundingBox();
+  const scale=65/g.boundingBox.getSize(V()).length(),bins=new Map(),keys=[];
+  for(let i=0;i<pos.count;i++){
+   const key=Math.round(pos.getX(i)*scale)*65536+Math.round(pos.getY(i)*scale)*256+Math.round(pos.getZ(i)*scale);
+   if(!bins.has(key))bins.set(key,i);
+   keys.push(bins.get(key))
+  }
+  const ids=[],points=[],remap=new Map();
+  const id=i=>keys[g.index?g.index.getX(i):i];
+  for(let i=0;i<(g.index?.count||pos.count);i+=3){
+   const a=id(i),b=id(i+1),c=id(i+2);
+   if(a===b||b===c||c===a)continue;
+   for(const v of [a,b,c]){
+    if(!remap.has(v)){remap.set(v,points.length);points.push(v)}
+    ids.push(remap.get(v))
+   }
+  }
+  const low=new T.BufferGeometry();
+  for(const [key,attr] of Object.entries(g.attributes)){
+   const data=new Float32Array(points.length*attr.itemSize);
+   points.forEach((v,i)=>{for(let j=0;j<attr.itemSize;j++)data[i*attr.itemSize+j]=attr.getComponent(v,j)});
+   low.setAttribute(key,new T.BufferAttribute(data,attr.itemSize))
+  }
+  low.setIndex(ids);coarse.set(g,low)
+ }
+ distant.push([o,g,coarse.get(g)])
+});
 const eye=new T.Vector3();
 function wheelDetail(){
+ for(const [o,hi,lo] of distant)o.geometry=o.getWorldPosition(eye).distanceToSquared(cam.position)>1600?lo:hi;
  for(const [o,hi,lo] of tires)o.geometry=o.getWorldPosition(eye).distanceToSquared(cam.position)>400?lo:hi;
 }
-window.app={rescue,pov,f,cam,r,go,fleet,yard,ctl,
+window.app={lab,rescue,pov,f,cam,r,go,fleet,yard,ctl,
  get fps(){return fps},
  setPause(b){pause=!!b},
  // QC：快轉模擬直到 cond(f) 為真（最多 maxSec 秒模擬時間）

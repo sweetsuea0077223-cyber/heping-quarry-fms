@@ -151,3 +151,47 @@ button:disabled{opacity:.62;cursor:default}
 #actions [data-key=park]{grid-column:span 2}
 #actions [data-key=overview]{grid-column:span 3;background:#77e5c4;color:#062735;font-weight:700}
 @media(max-height:460px){#actions:has([data-key=park]) button{min-height:32px}}
+
+#roles #study{color:#122c34;background:#ffc771;font-weight:bold}
+.research :is(header,nav,aside,#labels,#hide,#alarm){display:none!important}
+#lab{position:fixed;inset:0;z-index:40;pointer-events:none;font:14px/1.4 "Segoe UI","Microsoft JhengHei",sans-serif;font-variant-numeric:tabular-nums}
+#labHead,#labBody,#labStatus{position:absolute;background:#081f2df5;border:1px solid #bed5ff44;border-radius:14px;padding:12px;pointer-events:auto}
+#labHead{left:14px;right:14px;top:12px;display:flex;align-items:center;padding:8px 14px;gap:16px}
+#labHead b,#lab th{color:#80e7cd}
+#labTime{color:#ffce82;flex:1}
+#labBody{right:14px;width:340px;top:76px;bottom:12px;overflow:auto;overscroll-behavior:contain}
+#labStatus{bottom:14px;left:14px;color:#dae5ed}
+#labMsg{font-size:16px;color:#ffcd7c;font-weight:bold}
+#lab progress{width:100%;height:6px;accent-color:#69e6bd}
+.labControls,.labActions{display:flex;gap:4px;margin-top:9px}
+#lab label{font-size:12px;display:grid;gap:3px;flex:auto}
+#lab select,#lab button{color:white;background:#224152;font:inherit;padding:5px;border:1px solid #b5e6ee44;border-radius:7px;min-height:34px}
+#lab button:hover,#lab button[aria-pressed=true],#lab #finish{color:#102a30;background:#78ebce}
+.labActions button,#lab th button{flex:1;width:100%;white-space:nowrap}
+#lab table{width:100%;border-collapse:collapse;text-align:right;margin:9px 0}
+#lab td:first-child,#lab th:first-child{text-align:left}
+#lab td{padding:4px 0;border-bottom:1px solid #ffffff14}
+#lab th{padding:6px 2px 3px}
+#lab td:not(:first-child){width:27%;font-size:13px;white-space:nowrap}
+#lab details{margin-top:12px;color:#c4dbdf}
+#lab summary{cursor:pointer}
+@media(max-width:760px){
+ #roles button{font-size:11px;padding:6px 4px}
+ #labHead{left:5px;right:5px;top:4px;gap:7px;padding:6px 8px;font-size:12px}
+ #labBody{top:51%;left:5px;right:5px;bottom:4px;width:auto;padding:9px}
+ #labStatus{bottom:50%;left:6px;padding:5px 10px;font-size:11px}
+ #labMsg{font-size:13px}
+ #labBody>strong{font-size:12px}
+ #lab td{padding:2px 0}
+ #labBody{font-size:13px}
+}
+@media(max-width:360px){#roles{flex-wrap:wrap}#lab label{font-size:10px}}
+
+
+#lab .labControls{display:grid;grid-template-columns:1.32fr 1fr .78fr .82fr}
+#lab .labControls select{width:100%;min-width:0;padding:3px}
+#lab .labControls label{min-width:0}
+#lab .labActions button{width:auto}
+#labBody{scrollbar-width:thin}
+#labStatus{font-size:12px}
+@media(max-width:760px){#labBody{mask-image:linear-gradient(black 97%,transparent)}}

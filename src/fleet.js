@@ -88,7 +88,7 @@ export async function vehicles(scene,yard){
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.BufferAttribute(new Float32Array(52*6),3));
   const obj=new T.LineSegments(g,new T.LineBasicMaterial({color,opacity,transparent:true}));
-  obj.frustumCulled=false;truck.add(obj);return g
+  obj.frustumCulled=false;truck.add(obj);g.lineMaterial=obj.material;return g
  }
  const normal=scan('#19dd90',.55),scatter=scan('#ff4325',1),hits=particles(truck,52,glow('#ff532c'));
  function rod(o,a,b){let u=b.clone().sub(a);o.position.copy(a).lerp(b,.5);o.scale.y=u.length();o.quaternion.setFromUnitVectors(V(0,1,0),u.normalize())}
@@ -117,7 +117,7 @@ export async function vehicles(scene,yard){
   border.position.set(0,.058,side);border.scale.setScalar(f.factor);led.color.set(level);if(f.emergency)led.color.multiplyScalar(.78+.22*Math.cos(10*f.time));
   skid.visible=f.slip>.5;skid.position.z=side;
   dust(noise?35:0,(i,o)=>{o.position.set(Math.cos(i*3.2+f.time*.47)*1.45,.41+.38*(i%4),side+Math.sin(5*i+f.time*.33)*.95);o.scale.setScalar(.49+.18*Math.sin(i+f.time))});
-  let pts=[];normal.setDrawRange(0,0);scatter.setDrawRange(0,0);
+  normal.lineMaterial.opacity=f.testing?.08:.55;scatter.lineMaterial.opacity=f.testing?.22:1;let pts=[];normal.setDrawRange(0,0);scatter.setDrawRange(0,0);
   for(let i=0;i<(f.cars[0].off?0:52);i++){
    if(noise&&i%7===0)continue;
    let a=i*Math.PI/26+f.time*.42,bad=noise&&i%4===1,r=bad?.71+.33*Math.cos(i+f.time):2.36;
